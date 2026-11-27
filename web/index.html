@@ -104,13 +104,36 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .field input[type="number"] { font: inherit; font-family: var(--font-display); padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
 .check { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.head-actions { display: flex; gap: 8px; }
+.bonus { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(20, 18, 17, .55); }
+.bonus[hidden] { display: none; }
+.bonus-card { position: relative; width: 100%; max-width: 420px; max-height: 100%; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
+.bonus-card h2 { margin: 0; font-size: 20px; }
+.bonus-sub { margin: 0; color: var(--muted); font-size: 14px; }
+#confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.day { position: relative; border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px 8px; background: var(--bg); display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 76px; }
+.day small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.day b { font-family: var(--font-display); font-size: 17px; font-variant-numeric: tabular-nums; }
+.day.big { grid-column: span 2; background: var(--surface); border-color: var(--accent); }
+.day.today { border: 2px dashed var(--accent); }
+.day.done { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.day.done small { color: inherit; opacity: .8; }
+.day .stamp-mark { position: absolute; right: 6px; top: 4px; font-size: 20px; line-height: 1; opacity: 0; }
+.day.done .stamp-mark { opacity: 1; transform: rotate(-8deg); }
+.day.stamping .stamp-mark { animation: stamp .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+.day.today:not(.done) { animation: pulse 1.6s ease-in-out infinite; }
+.bonus-total { display: flex; align-items: baseline; justify-content: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.bonus-total b { color: var(--ink); font-family: var(--font-display); font-size: 28px; font-variant-numeric: tabular-nums; }
+@keyframes stamp { from { transform: scale(3) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 .hint { font-size: 12px; color: var(--muted); margin: 0; }
 .settings-block { display: flex; flex-direction: column; gap: 14px; }
 .settings-block[hidden] { display: none; }
 .field select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
 .applist { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .applist .check { font-size: 14px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 400px) { .grid2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -118,7 +141,10 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 <main class="app">
   <header>
     <h1><span class="dot"></span>Flowtide Timer</h1>
-    <button class="icon-btn" id="settingsBtn" aria-expanded="false" aria-controls="settings">Settings</button>
+    <div class="head-actions">
+      <button class="icon-btn" id="bonusOpen" type="button" aria-label="Daily login bonus">★ <span id="pointsNum">0</span></button>
+      <button class="icon-btn" id="settingsBtn" aria-expanded="false" aria-controls="settings">Settings</button>
+    </div>
   </header>
 
   <section class="card" aria-label="Timer">
@@ -164,6 +190,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       <label class="field" for="cfgLong">Long break<input type="number" id="cfgLong" min="1" max="90"></label>
       <label class="field" for="cfgEvery">Long break every<input type="number" id="cfgEvery" min="2" max="12"></label>
     </div>
+    <label class="check" for="cfgLoginBonus"><input type="checkbox" id="cfgLoginBonus"> Show the daily login bonus when I open the app</label>
     <label class="check" for="cfgAutoBreak"><input type="checkbox" id="cfgAutoBreak"> Start the break automatically after focus</label>
     <label class="check" for="cfgAuto"><input type="checkbox" id="cfgAuto"> Start the next focus session automatically after a break</label>
     <label class="check" for="cfgSound"><input type="checkbox" id="cfgSound"> Play a chime when a session ends</label>
@@ -200,10 +227,20 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   </section>
 </main>
 
+<div class="bonus" id="bonus" role="dialog" aria-modal="true" aria-labelledby="bonusTitle" hidden>
+  <div class="bonus-card" id="bonusCard">
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <h2 id="bonusTitle">Daily login bonus</h2>
+    <p class="bonus-sub" id="bonusSub"></p>
+    <div class="days" id="bonusDays"></div>
+    <div class="bonus-total"><span>Flow points</span><b id="bonusPoints">0</b></div>
+    <button class="btn btn-primary" id="bonusAction" type="button">Claim today's bonus</button>
+  </div>
+</div>
 <script>
 (function () {
   var C = 2 * Math.PI * 110;
-  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, notion: true, block: false, blockMode: 'hide' };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, notion: true, block: false, blockMode: 'hide' };
   var NOTION_DS = '4244ed59-96a5-81e6-868d-000bdd32338e'; // "Focus Sessions" database
   var cfg = Object.assign({}, DEFAULTS);
   var stats = { days: {} }; // { 'YYYY-MM-DD': {n:int, min:int} }
@@ -407,6 +444,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 
   document.addEventListener('keydown', function (e) {
     var tag = (e.target.tagName || '').toLowerCase();
+    if (!$('bonus').hidden) return;
     if (tag === 'input' || tag === 'textarea') return;
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.key === 'r' || e.key === 'R') { $('resetBtn').click(); }
@@ -423,7 +461,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   function fillCfg() {
     $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
     $('cfgEvery').value = cfg.every; $('cfgAuto').checked = cfg.auto; $('cfgAutoBreak').checked = cfg.autoBreak !== false; $('cfgSound').checked = cfg.sound;
-    $('cfgNotion').checked = cfg.notion;
+    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false;
     $('cfgBlock').checked = !!cfg.block; $('cfgBlockMode').value = cfg.blockMode === 'quit' ? 'quit' : 'hide';
   }
   function clamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
@@ -689,11 +727,115 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     });
   }
 
+  // Daily login bonus: a seven-day stamp card. Missing a day starts the card again from day 1.
+  var LOGIN_REWARDS = [10, 10, 15, 15, 20, 20, 50];
+  var login = load('flowtide.login', null);
+  if (!login || typeof login.points !== 'number') login = { last: '', streak: 0, points: 0 };
+  function planLogin(prev, today, yesterday) {
+    if (prev.last === today) return { already: true, streak: prev.streak, day: ((prev.streak - 1) % 7) + 1, reward: 0 };
+    var streak = prev.last === yesterday ? prev.streak + 1 : 1;
+    var day = ((streak - 1) % 7) + 1;
+    return { already: false, streak: streak, day: day, reward: LOGIN_REWARDS[day - 1] };
+  }
+  function yesterdayKey() { var d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); }
+  var bonusPlan = null, bonusLastFocus = null, reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function showPoints(n) { $('pointsNum').textContent = n; $('bonusPoints').textContent = n; }
+  function countUp(from, to) {
+    if (reduceMotion || from === to) { showPoints(to); return; }
+    var t0 = performance.now();
+    (function step(now) {
+      var f = Math.min(1, (now - t0) / 700);
+      showPoints(Math.round(from + (to - from) * f));
+      if (f < 1) requestAnimationFrame(step);
+    })(t0);
+  }
+  function renderBonus() {
+    var box = $('bonusDays'); box.textContent = '';
+    for (var i = 1; i <= 7; i++) {
+      var done = bonusPlan.already ? i <= bonusPlan.day : i < bonusPlan.day;
+      var el = document.createElement('div');
+      el.className = 'day' + (i === 7 ? ' big' : '') + (done ? ' done' : '') + (!bonusPlan.already && i === bonusPlan.day ? ' today' : '');
+      el.id = 'day-' + i;
+      var small = document.createElement('small'); small.textContent = 'Day ' + i;
+      var amount = document.createElement('b'); amount.textContent = '+' + LOGIN_REWARDS[i - 1];
+      var mark = document.createElement('span'); mark.className = 'stamp-mark'; mark.setAttribute('aria-hidden', 'true'); mark.textContent = '✓';
+      el.appendChild(small); el.appendChild(amount); el.appendChild(mark);
+      box.appendChild(el);
+    }
+    $('bonusSub').textContent = bonusPlan.already
+      ? 'Today\'s bonus is claimed. Day ' + bonusPlan.day + ' of 7, streak ' + bonusPlan.streak + (bonusPlan.streak === 1 ? ' day' : ' days') + '.'
+      : (bonusPlan.streak > 1 ? 'Streak: ' + bonusPlan.streak + ' days. ' : 'Welcome back. ') + 'Claim day ' + bonusPlan.day + ' of 7.';
+    $('bonusAction').textContent = bonusPlan.already ? 'Close' : 'Claim today\'s bonus';
+    showPoints(login.points);
+  }
+  function openBonus() {
+    bonusPlan = planLogin(login, dayKey(), yesterdayKey());
+    bonusLastFocus = document.activeElement;
+    renderBonus();
+    $('bonus').hidden = false;
+    $('bonusAction').focus();
+  }
+  function closeBonus() {
+    $('bonus').hidden = true;
+    if (bonusLastFocus && bonusLastFocus.focus) bonusLastFocus.focus();
+  }
+  function confettiBurst(count) {
+    if (reduceMotion) return;
+    var cv = $('confetti'), card = $('bonusCard');
+    cv.width = card.clientWidth; cv.height = card.clientHeight;
+    var g = cv.getContext('2d'); if (!g) return;
+    var colors = [getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#d9482b', '#f2b134', '#3fc7b5', '#8c9bff', '#ff7a5c'];
+    var parts = [];
+    for (var i = 0; i < count; i++) {
+      var a = Math.random() * Math.PI - Math.PI;   // upward fan
+      var v = 5 + Math.random() * 8;
+      parts.push({ x: cv.width / 2, y: cv.height * 0.42, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, r: 3 + Math.random() * 4,
+                   rot: Math.random() * 6, vr: (Math.random() - .5) * .4, c: colors[i % colors.length] });
+    }
+    var t0 = performance.now();
+    (function frame(now) {
+      var life = (now - t0) / 1900;
+      g.clearRect(0, 0, cv.width, cv.height);
+      if (life >= 1) return;
+      parts.forEach(function (p) {
+        p.vy += .22; p.x += p.vx; p.y += p.vy; p.vx *= .99; p.rot += p.vr;
+        g.save(); g.globalAlpha = 1 - life * life; g.translate(p.x, p.y); g.rotate(p.rot);
+        g.fillStyle = p.c; g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); g.restore();
+      });
+      requestAnimationFrame(frame);
+    })(t0);
+  }
+  function claimBonus() {
+    var before = login.points;
+    login = { last: dayKey(), streak: bonusPlan.streak, points: before + bonusPlan.reward };
+    save('flowtide.login', login);
+    var el = $('day-' + bonusPlan.day);
+    el.classList.remove('today'); el.classList.add('done', 'stamping');
+    countUp(before, login.points);
+    confettiBurst(bonusPlan.day === 7 ? 220 : 90);
+    bonusPlan = { already: true, streak: bonusPlan.streak, day: bonusPlan.day, reward: 0 };
+    $('bonusSub').textContent = bonusPlan.day === 7 ? 'Seven days in a row! The card starts again tomorrow.' : '+' + LOGIN_REWARDS[bonusPlan.day - 1] + ' points. Come back tomorrow for day ' + (bonusPlan.day + 1) + '.';
+    $('bonusAction').textContent = 'Nice!';
+  }
+  $('bonusAction').addEventListener('click', function () { bonusPlan && !bonusPlan.already ? claimBonus() : closeBonus(); });
+  $('bonusOpen').addEventListener('click', openBonus);
+  $('bonus').addEventListener('click', function (e) { if (e.target === $('bonus') && bonusPlan && bonusPlan.already) closeBonus(); });
+  document.addEventListener('keydown', function (e) {
+    if ($('bonus').hidden) return;
+    if (e.key === 'Escape') { closeBonus(); }
+    else if (e.key === 'Tab') { e.preventDefault(); $('bonusAction').focus(); }   // keep focus inside the dialog
+  });
+  $('cfgLoginBonus').addEventListener('change', function () { cfg.loginBonus = this.checked; save('flowtide.cfg', cfg); });
+  function maybeShowLogin() {
+    showPoints(login.points);
+    if (cfg.loginBonus !== false && login.last !== dayKey()) openBonus();
+  }
+
   // Task note
   $('task').value = savedTask;
   $('task').addEventListener('input', function () { save('flowtide.task', this.value); });
 
-  fillCfg(); remaining = total(); render(); renderStats(); notionIdle();
+  fillCfg(); remaining = total(); render(); renderStats(); notionIdle(); maybeShowLogin();
 })();
 </script>
 </body>
