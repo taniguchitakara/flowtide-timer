@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flowtide Timer</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar", "notifications"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one centered timer card; ring is the hero, accent color shifts per mode (focus / short / long). */
+:root {
+  --bg: #f6f3ee;
+  --surface: #ffffff;
+  --ink: #1e1b18;
+  --muted: #6f675f;
+  --line: #e3ddd4;
+  --accent: #d9482b;
+  --accent-ink: #ffffff;
+  --font-display: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-body: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141211; --surface: #1d1a18; --ink: #f2ede6; --muted: #a39a90; --line: #332e2a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141211; --surface: #1d1a18; --ink: #f2ede6; --muted: #a39a90; --line: #332e2a;
+  color-scheme: dark;
+}
+body[data-mode="focus"] { --accent: #d9482b; }
+body[data-mode="short"] { --accent: #12877a; }
+body[data-mode="long"]  { --accent: #4b5bd6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body[data-mode="focus"] { --accent: #ff7a5c; }
+  :root:not([data-theme="light"]) body[data-mode="short"] { --accent: #3fc7b5; }
+  :root:not([data-theme="light"]) body[data-mode="long"]  { --accent: #8c9bff; }
+}
+:root[data-theme="dark"] body[data-mode="focus"] { --accent: #ff7a5c; }
+:root[data-theme="dark"] body[data-mode="short"] { --accent: #3fc7b5; }
+:root[data-theme="dark"] body[data-mode="long"]  { --accent: #8c9bff; }
+:root[data-theme="dark"] .btn-primary, :root[data-theme="dark"] .seg button[aria-pressed="true"] { --accent-ink: #141211; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-primary, :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { --accent-ink: #141211; }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.45;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 24px 16px; overflow-y: auto;
+  transition: background .3s;
+}
+.app { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 15px; font-weight: 700; letter-spacing: .02em; margin: 0; display: flex; align-items: center; gap: 8px; }
+h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.icon-btn {
+  font: inherit; background: transparent; color: var(--muted); border: 1px solid var(--line);
+  border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: 13px;
+}
+.icon-btn:hover { color: var(--ink); border-color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--bg); border-radius: 12px; padding: 4px; }
+.seg button {
+  font: inherit; font-size: 14px; font-weight: 600; border: 0; background: transparent; color: var(--muted);
+  padding: 8px 4px; border-radius: 9px; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.ring-wrap { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; }
+.ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-bg { stroke: var(--line); fill: none; stroke-width: 10; }
+.ring-fg { stroke: var(--accent); fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s; }
+.readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.time { font-family: var(--font-display); font-size: clamp(44px, 14vw, 64px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
+.pips { display: flex; gap: 6px; margin-top: 6px; }
+.pip { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.pip.done { background: var(--accent); }
+.controls { display: flex; gap: 10px; }
+.btn { font: inherit; font-weight: 600; border-radius: 14px; padding: 13px 16px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--ink); }
+.btn:hover { border-color: var(--muted); }
+.btn-primary { flex: 1; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-size: 17px; }
+.btn-primary:hover { filter: brightness(1.06); border-color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.task { width: 100%; font: inherit; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.task::placeholder { color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.stat b { display: block; font-family: var(--font-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12px; color: var(--muted); }
+.settings { display: none; }
+.settings.open { display: flex; }
+.settings { flex-direction: column; gap: 14px; }
+.settings h2 { font-size: 14px; margin: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.field input[type="number"] { font: inherit; font-family: var(--font-display); padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+.check { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.hint { font-size: 12px; color: var(--muted); margin: 0; }
+.settings-block { display: flex; flex-direction: column; gap: 14px; }
+.settings-block[hidden] { display: none; }
+.field select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+.applist { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
+.applist .check { font-size: 14px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (max-width: 400px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body data-mode="focus">
+<main class="app">
+  <header>
+    <h1><span class="dot"></span>Flowtide Timer</h1>
+    <button class="icon-btn" id="settingsBtn" aria-expanded="false" aria-controls="settings">Settings</button>
+  </header>
+
+  <section class="card" aria-label="Timer">
+    <div class="seg" role="group" aria-label="Session type">
+      <button id="m-focus" data-mode="focus" aria-pressed="true">Focus</button>
+      <button id="m-short" data-mode="short" aria-pressed="false">Short break</button>
+      <button id="m-long" data-mode="long" aria-pressed="false">Long break</button>
+    </div>
+
+    <div class="ring-wrap">
+      <svg viewBox="0 0 240 240" aria-hidden="true">
+        <circle class="ring-bg" cx="120" cy="120" r="110"></circle>
+        <circle class="ring-fg" id="ring" cx="120" cy="120" r="110"></circle>
+      </svg>
+      <div class="readout">
+        <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+        <div class="label" id="label">Focus</div>
+        <div class="pips" id="pips" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <input class="task" id="task" type="text" maxlength="80" placeholder="What are you focusing on?" aria-label="Current task">
+
+    <div class="controls">
+      <button class="btn" id="resetBtn" title="Reset (R)">Reset</button>
+      <button class="btn btn-primary" id="startBtn" title="Start or pause (Space)">Start</button>
+      <button class="btn" id="skipBtn" title="Skip (S)">Skip</button>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="Today">
+    <div class="stat"><b id="sSessions">0</b><span>Sessions today</span></div>
+    <div class="stat"><b id="sMinutes">0</b><span>Focus minutes</span></div>
+    <div class="stat"><b id="sStreak">0</b><span>Day streak</span></div>
+  </section>
+  <p class="hint" id="statsSource" style="margin:-4px 2px 0">Totals from this browser.</p>
+
+  <section class="card settings" id="settings" aria-label="Settings">
+    <h2>Durations (minutes)</h2>
+    <div class="grid2">
+      <label class="field" for="cfgFocus">Focus<input type="number" id="cfgFocus" min="1" max="180"></label>
+      <label class="field" for="cfgShort">Short break<input type="number" id="cfgShort" min="1" max="60"></label>
+      <label class="field" for="cfgLong">Long break<input type="number" id="cfgLong" min="1" max="90"></label>
+      <label class="field" for="cfgEvery">Long break every<input type="number" id="cfgEvery" min="2" max="12"></label>
+    </div>
+    <label class="check" for="cfgAutoBreak"><input type="checkbox" id="cfgAutoBreak"> Start the break automatically after focus</label>
+    <label class="check" for="cfgAuto"><input type="checkbox" id="cfgAuto"> Start the next focus session automatically after a break</label>
+    <label class="check" for="cfgSound"><input type="checkbox" id="cfgSound"> Play a chime when a session ends</label>
+    <button class="btn" id="testSound" type="button">Test chime</button>
+    <h2>Notion</h2>
+    <label class="check" for="cfgNotion"><input type="checkbox" id="cfgNotion"> Log completed focus sessions to Notion</label>
+    <p class="hint" id="notionStatus" role="status">Off.</p>
+    <div class="settings-block" id="notionKeyBox" hidden>
+      <label class="field" for="notionKey">Notion key for this app
+        <input class="task" type="password" id="notionKey" autocomplete="off" placeholder="Paste your integration secret">
+      </label>
+      <button class="btn" id="notionKeySave" type="button">Save key</button>
+      <p class="hint">1. Create an integration at <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">notion.so/profile/integrations</a> and copy its secret. 2. In Notion, open the Focus Sessions database, choose ••• → Connections, and add your integration. 3. Paste the secret here. It is stored only on this Mac and never shown again.</p>
+    </div>
+    <div class="controls">
+      <button class="btn" id="notionRetry" type="button" hidden>Retry failed logs</button>
+      <a class="btn" id="notionLink" href="https://app.notion.com/p/4244ed5996a58189aa93dbc2fd52bba4" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;flex:1">Open Focus Sessions</a>
+    </div>
+    <div class="settings-block" id="blockSection" hidden>
+      <h2>Block apps while focusing</h2>
+      <label class="check" for="cfgBlock"><input type="checkbox" id="cfgBlock"> Block the selected apps during focus sessions</label>
+      <label class="field" for="cfgBlockMode">When a blocked app is open
+        <select id="cfgBlockMode"><option value="hide">Hide it</option><option value="quit">Quit it</option></select>
+      </label>
+      <input class="task" id="appFilter" type="search" placeholder="Search apps" aria-label="Search apps">
+      <div class="applist" id="appList" role="group" aria-label="Apps to block"></div>
+      <p class="hint" id="blockStatus" role="status"></p>
+      <p class="hint">Blocking runs only while a focus session is counting down. Pausing, breaks and closing the app switch it off. Quitting an app may ask you to save first.</p>
+    </div>
+    <h2>Desktop app</h2>
+    <button class="btn" id="installBtn" type="button" hidden>Install as desktop app</button>
+    <p class="hint" id="installHint">In the installed app, the menu bar shows the countdown and a notification appears when a session ends.</p>
+    <p class="hint">Space starts or pauses. R resets. S skips. Settings and stats are saved in this browser only.</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var C = 2 * Math.PI * 110;
+  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, notion: true, block: false, blockMode: 'hide' };
+  var NOTION_DS = '4244ed59-96a5-81e6-868d-000bdd32338e'; // "Focus Sessions" database
+  var cfg = Object.assign({}, DEFAULTS);
+  var stats = { days: {} }; // { 'YYYY-MM-DD': {n:int, min:int} }
+
+  // In the Mac app the helper fills STORE from a file on disk, so settings survive any browser data reset.
+  var STORE = /*__FLOW_STORE__*/null;
+  var viaHelper = STORE !== null && typeof STORE === 'object';
+  function load(key, fallback) {
+    if (viaHelper && Object.prototype.hasOwnProperty.call(STORE, key)) return STORE[key];
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function sendStore(key, val) {
+    fetch('/api/store', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key, value: val }) }).catch(function () {});
+  }
+  function save(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+    if (viaHelper) { STORE[key] = val; sendStore(key, val); }
+  }
+  if (viaHelper) { // copy over anything saved in the browser before the helper kept settings
+    try {
+      for (var li = 0; li < localStorage.length; li++) {
+        var lk = localStorage.key(li);
+        if (lk.indexOf('flowtide.') === 0 && !Object.prototype.hasOwnProperty.call(STORE, lk)) {
+          var lv = JSON.parse(localStorage.getItem(lk)); STORE[lk] = lv; sendStore(lk, lv);
+        }
+      }
+    } catch (e) {}
+  }
+  cfg = Object.assign(cfg, load('flowtide.cfg', {}));
+  // Notion logging is on by default; this one-time step also applies it to settings saved while it was off.
+  // The cycle (focus, break, focus...) runs by itself by default; this one-time step also applies it to settings saved while it was off.
+  if (!load('flowtide.autoCycleOn', false)) { cfg.auto = true; cfg.autoBreak = true; save('flowtide.cfg', cfg); save('flowtide.autoCycleOn', true); }
+  if (!load('flowtide.notionDefaultOn', false)) { cfg.notion = true; save('flowtide.cfg', cfg); save('flowtide.notionDefaultOn', true); }
+  stats = load('flowtide.stats', stats);
+  var savedTask = load('flowtide.task', '');
+
+  var $ = function (id) { return document.getElementById(id); };
+  var ring = $('ring'), timeEl = $('time'), labelEl = $('label'), startBtn = $('startBtn');
+  ring.style.strokeDasharray = C;
+
+  var mode = 'focus', running = false, endAt = 0, remaining = cfg.focus * 60000, cycle = 0, tick = null;
+  var workedMs = 0, lastTick = Date.now(); // real focus time, excluding pauses
+  var NAMES = { focus: 'Focus', short: 'Short break', long: 'Long break' };
+
+  function total() { return cfg[mode] * 60000; }
+  function fmt(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(s / 60), r = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+  function dayKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function render() {
+    document.body.setAttribute('data-mode', mode);
+    ['focus', 'short', 'long'].forEach(function (m) { $('m-' + m).setAttribute('aria-pressed', String(m === mode)); });
+    timeEl.textContent = fmt(remaining);
+    labelEl.textContent = NAMES[mode];
+    ring.style.strokeDashoffset = C * (1 - remaining / total());
+    startBtn.textContent = running ? 'Pause' : (remaining < total() ? 'Resume' : 'Start');
+    document.title = (running || remaining < total() ? fmt(remaining) + ' · ' : '') + NAMES[mode] + ' · Flowtide';
+    var pips = $('pips'); pips.innerHTML = '';
+    for (var i = 0; i < cfg.every; i++) {
+      var p = document.createElement('span');
+      p.className = 'pip' + (i < cycle ? ' done' : '');
+      pips.appendChild(p);
+    }
+  }
+
+  var notionRows = null; // focus rows read back from Notion, or null when unavailable
+  function notionDays() {
+    var days = {};
+    notionRows.forEach(function (r) {
+      var d = new Date(String(r.ended).replace(' ', 'T'));
+      if (isNaN(d.getTime())) return;
+      var k = dayKey(d), t = days[k] || (days[k] = { n: 0, min: 0, any: true });
+      if (r.completed === '__YES__') t.n += 1;
+      t.min += Number(r.minutes) || 0;
+    });
+    return days;
+  }
+  function renderStats() {
+    var days = notionRows ? notionDays() : stats.days;
+    var t = days[dayKey()] || { n: 0, min: 0 };
+    $('sSessions').textContent = t.n;
+    $('sMinutes').textContent = Math.round(t.min);
+    var streak = 0, d = new Date();
+    function active(x) { return x && (x.n > 0 || x.any); }
+    if (!active(days[dayKey(d)])) d.setDate(d.getDate() - 1);
+    while (active(days[dayKey(d)])) { streak++; d.setDate(d.getDate() - 1); }
+    $('sStreak').textContent = streak;
+    if (notionRows) $('statsSource').textContent = 'Totals from your Focus Sessions database in Notion (latest 500 entries).';
+  }
+
+  // Chime built with Web Audio so no audio files are needed.
+  var actx = null;
+  function ensureAudio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  function chime() {
+    if (!cfg.sound) return;
+    ensureAudio();
+    if (!actx) return;
+    var notes = [659.25, 880, 1318.5], t0 = actx.currentTime + 0.02;
+    notes.forEach(function (f, i) {
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + i * 0.22);
+      g.gain.exponentialRampToValueAtTime(0.25, t0 + i * 0.22 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.22 + 0.9);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0 + i * 0.22); o.stop(t0 + i * 0.22 + 1);
+    });
+  }
+
+  function setMode(m, keepRunning) {
+    mode = m; remaining = total(); workedMs = 0; lastTick = Date.now();
+    if (!keepRunning) { running = false; clearInterval(tick); }
+    if (running) endAt = Date.now() + remaining;
+    render();
+  }
+
+  function toggle() { running ? pause() : start(); }
+  function start() {
+    ensureAudio();
+    askDesktopPermissions(); // runs from a click, so the app may show its permission prompt
+    running = true; endAt = Date.now() + remaining; lastTick = Date.now();
+    clearInterval(tick); tick = setInterval(update, 250);
+    render(); updateTray();
+  }
+  function pause() { update(); running = false; clearInterval(tick); render(); updateTray(); }
+
+  // Closes out focus time that ended without finishing (reset, skip, switching mode).
+  function settleWork() {
+    if (running) update();
+    if (mode === 'focus' && workedMs >= 60000) {
+      var mins = Math.round(workedMs / 60000);
+      var k = dayKey(), t = stats.days[k] || { n: 0, min: 0 };
+      t.min += mins; stats.days[k] = t; save('flowtide.stats', stats); renderStats();
+      queueNotionLog(mins, false);
+    }
+    workedMs = 0;
+  }
+
+  function update(silent) {
+    var now = Date.now();
+    if (running && mode === 'focus') workedMs += now - lastTick;
+    lastTick = now;
+    if (running) remaining = endAt - now;
+    if (running && remaining <= 0) { complete(); return; }
+    updateTray();
+    timeEl.textContent = fmt(remaining);
+    ring.style.strokeDashoffset = C * (1 - Math.max(0, remaining) / total());
+    document.title = fmt(remaining) + ' · ' + NAMES[mode] + ' · Flowtide';
+  }
+
+  function complete() {
+    var go = false;
+    chime();
+    notifyDone();
+    if (mode === 'focus') {
+      var k = dayKey(), t = stats.days[k] || { n: 0, min: 0 };
+      t.n += 1; t.min += cfg.focus; stats.days[k] = t; save('flowtide.stats', stats);
+      queueNotionLog(cfg.focus, true);
+      workedMs = 0;
+      cycle += 1;
+      var isLong = cycle >= cfg.every;
+      if (isLong) cycle = 0;
+      renderStats();
+      setMode(isLong ? 'long' : 'short', false);
+      go = cfg.autoBreak !== false;   // a break starts by itself unless turned off
+    } else {
+      setMode('focus', false);
+      go = !!cfg.auto;                // the next focus session waits unless auto-start is on
+    }
+    if (go) { start(); } else { running = false; clearInterval(tick); render(); }
+  }
+
+  function skip() {
+    settleWork();
+    if (mode === 'focus') {
+      cycle += 1;
+      var isLong = cycle >= cfg.every;
+      if (isLong) cycle = 0;
+      setMode(isLong ? 'long' : 'short', false);
+    } else { setMode('focus', false); }
+  }
+
+  function resetTimer() { settleWork(); running = false; clearInterval(tick); remaining = total(); render(); updateTray(); }
+  startBtn.addEventListener('click', toggle);
+  $('resetBtn').addEventListener('click', resetTimer);
+  $('skipBtn').addEventListener('click', skip);
+  ['focus', 'short', 'long'].forEach(function (m) {
+    $('m-' + m).addEventListener('click', function () { settleWork(); setMode(m, false); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea') return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.key === 'r' || e.key === 'R') { $('resetBtn').click(); }
+    else if (e.key === 's' || e.key === 'S') { skip(); }
+  });
+
+  // Settings
+  var panel = $('settings'), sBtn = $('settingsBtn');
+  sBtn.addEventListener('click', function () {
+    var open = panel.classList.toggle('open');
+    sBtn.setAttribute('aria-expanded', String(open));
+    if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  function fillCfg() {
+    $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
+    $('cfgEvery').value = cfg.every; $('cfgAuto').checked = cfg.auto; $('cfgAutoBreak').checked = cfg.autoBreak !== false; $('cfgSound').checked = cfg.sound;
+    $('cfgNotion').checked = cfg.notion;
+    $('cfgBlock').checked = !!cfg.block; $('cfgBlockMode').value = cfg.blockMode === 'quit' ? 'quit' : 'hide';
+  }
+  function clamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
+  function readCfg() {
+    cfg.focus = clamp($('cfgFocus').value, 1, 180, DEFAULTS.focus);
+    cfg.short = clamp($('cfgShort').value, 1, 60, DEFAULTS.short);
+    cfg.long = clamp($('cfgLong').value, 1, 90, DEFAULTS.long);
+    cfg.every = clamp($('cfgEvery').value, 2, 12, DEFAULTS.every);
+    cfg.auto = $('cfgAuto').checked; cfg.autoBreak = $('cfgAutoBreak').checked; cfg.sound = $('cfgSound').checked; cfg.notion = $('cfgNotion').checked;
+    save('flowtide.cfg', cfg);
+    if (cycle >= cfg.every) cycle = 0;
+    if (!running) remaining = total();
+    render();
+  }
+  ['cfgFocus', 'cfgShort', 'cfgLong', 'cfgEvery', 'cfgAuto', 'cfgAutoBreak', 'cfgSound'].forEach(function (id) {
+    $(id).addEventListener('change', readCfg);
+  });
+  $('testSound').addEventListener('click', function () { var s = cfg.sound; cfg.sound = true; chime(); cfg.sound = s; });
+
+  // Notion logging: one new row per completed focus session.
+  // Two routes: inside Claude the page calls the Notion connector; in the Mac app the local helper
+  // calls Notion with the person's own integration key (helperToken says whether one is saved).
+  var mcp = null, pending = load('flowtide.pending', []), flushing = false, helperToken = false;
+  if (!Array.isArray(pending)) pending = [];
+
+  function notionBackend() { return !!mcp || !!(helper && helperToken); }
+  function helperPost(path, body) {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.ok) { var e = new Error(j.error || 'error'); e.code = j.error || 'error'; throw e; } return j; });
+  }
+  function setNotionStatus(msg) { $('notionStatus').textContent = msg; }
+  function notionIdle() {
+    $('notionRetry').hidden = pending.length === 0;
+    if (!mcp && !helper) { setNotionStatus('Notion logging works when this page is open in Claude or in the Mac app.'); return; }
+    if (!cfg.notion) { setNotionStatus('Off.'); return; }
+    if (!mcp && !helperToken) { setNotionStatus(pending.length ? pending.length + ' session(s) waiting. Add your Notion key below to log them.' : 'Add your Notion key below to log sessions from this app.'); return; }
+    setNotionStatus(pending.length ? pending.length + ' session(s) waiting to be logged.' : 'On. Each completed focus session is added to Focus Sessions.');
+  }
+  function errorMessage(e) {
+    switch (e && e.code) {
+      case 'approval_required': case 'not_in_manifest': case 'consent_required':
+        return 'Notion access was not allowed for this page. Allow it in Claude, then press Retry.';
+      case 'server_not_connected': case 'server_not_found':
+        return 'Notion is not connected. Add it in Claude Settings → Connectors, then press Retry.';
+      case 'needs_reauth':
+        return 'Notion needs to be reconnected in Claude Settings → Connectors, then press Retry.';
+      case 'selection_required':
+        return 'Choose which Notion connection to use in Claude, then press Retry.';
+      case 'tool_error':
+        return 'Notion refused the entry. Check that the Focus Sessions database still exists.';
+      case 'no_token':
+        return 'Add your Notion key below to log sessions from this app.';
+      case 'unauthorized': case 'bad_token':
+        return 'Notion did not accept the key. Check it and save it again.';
+      case 'object_not_found': case 'restricted_resource':
+        return 'Share the Focus Sessions database with your integration in Notion (••• → Connections), then press Retry.';
+      case 'network':
+        return 'Could not reach Notion. Check your connection, then press Retry.';
+      default:
+        return 'Could not reach Notion. The entry is kept here; press Retry to send it again.';
+    }
+  }
+  function queueNotionLog(minutes, completed) {
+    if (!cfg.notion || !(mcp || helper)) return;
+    var title = ($('task').value || '').trim() || 'Focus session';
+    pending.push({ task: title, minutes: minutes, completed: !!completed, ended: new Date().toISOString() });
+    save('flowtide.pending', pending);
+    flushNotion();
+  }
+  function flushNotion() {
+    if (flushing || !notionBackend() || !pending.length) { notionIdle(); return Promise.resolve(); }
+    flushing = true; setNotionStatus('Logging to Notion…');
+    var item = pending[0];
+    var sending = mcp ? mcp.callTool('Notion', 'notion-create-pages', {
+      parent: { type: 'data_source_id', data_source_id: NOTION_DS },
+      pages: [{ properties: {
+        'Task': item.task, 'Type': 'Focus', 'Minutes': item.minutes,
+        'Completed': item.completed === false ? '__NO__' : '__YES__',
+        'date:Ended:start': item.ended, 'date:Ended:is_datetime': 1
+      } }]
+    }) : helperPost('/api/notion/log', { task: item.task, minutes: item.minutes, completed: item.completed !== false, ended: item.ended });
+    return sending.then(function () {
+      pending.shift(); save('flowtide.pending', pending);
+      flushing = false;
+      if (pending.length) return flushNotion();
+      setNotionStatus('Logged to Notion at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
+      $('notionRetry').hidden = true;
+      return loadNotionTotals();
+    }).catch(function (e) {
+      // A failed write may still have run, so the entry stays queued and is re-sent only on a click.
+      flushing = false;
+      $('notionRetry').hidden = false;
+      setNotionStatus(errorMessage(e));
+    });
+  }
+  // Read focus rows back from Notion so the totals match the database.
+  function loadNotionTotals() {
+    if (!cfg.notion) return Promise.resolve();
+    if (!mcp) {
+      if (!(helper && helperToken)) return Promise.resolve();
+      return api('/api/notion/totals').then(function (j) {
+        if (!j.ok) { var e = new Error(j.error); e.code = j.error; throw e; }
+        notionRows = j.rows; renderStats();
+      }).catch(function (e) {
+        notionRows = null; renderStats();
+        $('statsSource').textContent = errorMessage(e) + ' Showing totals from this app.';
+      });
+    }
+    var q = 'SELECT "date:Ended:start" AS ended, "Minutes" AS minutes, "Completed" AS completed FROM [collection://' + NOTION_DS +
+      "] WHERE \"Type\" = 'Focus' ORDER BY \"date:Ended:start\" DESC LIMIT 500";
+    return mcp.callTool('Notion', 'notion-query-data-sources',
+      { data: { data_source_urls: ['collection://' + NOTION_DS], query: q } }, { cache: false })
+      .then(function (res) {
+        var p = res && res.payload;
+        if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { p = null; } }
+        if (!p || !Array.isArray(p.results)) throw new Error('unexpected result');
+        notionRows = p.results;
+        renderStats();
+      })
+      .catch(function (e) {
+        notionRows = null; renderStats();
+        $('statsSource').textContent = 'Could not read Notion (' + ((e && e.code) || 'unexpected result') + '). Showing totals from this browser.';
+      });
+  }
+  $('cfgNotion').addEventListener('change', function () {
+    cfg.notion = this.checked; save('flowtide.cfg', cfg); notionIdle();
+    if (cfg.notion) { loadNotionTotals(); } else { notionRows = null; renderStats(); $('statsSource').textContent = 'Totals from this browser.'; }
+  });
+  $('notionRetry').addEventListener('click', flushNotion);
+  $('notionKeySave').addEventListener('click', function () {
+    var field = $('notionKey'), value = field.value.trim();
+    if (!value) { setNotionStatus('Paste your Notion key first.'); return; }
+    helperPost('/api/notion/token', { token: value }).then(function () {
+      field.value = ''; field.placeholder = 'Saved. Paste a new key to replace it.';
+      helperToken = true; notionIdle(); flushNotion(); loadNotionTotals();
+    }).catch(function (e) { setNotionStatus(errorMessage(e)); });
+  });
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('mcp').then(function (m) { mcp = m; notionIdle(); loadNotionTotals(); }).catch(function () { mcp = null; });
+  }
+
+  // Desktop app extras: menu-bar countdown, notification, app icon, install button.
+  var desktop = null, trayWanted = false, lastTray = '', permsAsked = false;
+  function drawIcon() {
+    var c = document.createElement('canvas'); c.width = c.height = 256;
+    var g = c.getContext('2d');
+    g.fillStyle = '#d9482b'; g.beginPath();
+    if (g.roundRect) g.roundRect(8, 8, 240, 240, 56); else g.rect(8, 8, 240, 240);
+    g.fill();
+    g.lineWidth = 22; g.lineCap = 'round';
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(128, 128, 72, 0, Math.PI * 2); g.stroke();
+    g.strokeStyle = '#ffffff'; g.beginPath(); g.arc(128, 128, 72, -Math.PI / 2, Math.PI * 0.9); g.stroke();
+    return c.toDataURL('image/png');
+  }
+  function askDesktopPermissions() {
+    if (!desktop || !desktop.permissions || permsAsked) return;
+    permsAsked = true; trayWanted = true;
+    desktop.permissions.request(['menu-bar', 'notifications']).then(updateTray).catch(function () {});
+  }
+  function updateTray() {
+    if (!desktop || !desktop.tray || !trayWanted) return;
+    var title = (running || remaining < total()) ? fmt(remaining) : 'Ready';
+    var key = title + '|' + running + '|' + mode;
+    if (key === lastTray) return;
+    lastTray = key;
+    desktop.tray.set({
+      title: title,
+      toolTip: NAMES[mode] + (running ? ' running' : ' paused'),
+      menu: [
+        { label: running ? 'Pause' : 'Start', click: toggle },
+        { label: 'Reset', click: resetTimer },
+        { type: 'separator' },
+        { label: 'Show Flowtide', click: function () { desktop.window.show().catch(function () {}); } }
+      ]
+    }).catch(function () { trayWanted = false; });
+  }
+  function notifyDone() {
+    if (!desktop || !desktop.notification) return;
+    var body = mode === 'focus' ? 'Focus session finished. Time for a break.' : 'Break over. Ready to focus?';
+    desktop.notification.show({ body: body }).catch(function () {});
+  }
+  if (window.claude && typeof window.claude.use === 'function') {
+    window.claude.use('desktop').then(function (d) {
+      desktop = d;
+      if (!d) return;
+      if (d.app && d.app.dock) d.app.dock.setIcon(drawIcon()).catch(function () {});
+      if (!d.fs && d.install) {
+        d.install.state().then(function (s) { $('installBtn').hidden = s !== 'available'; }).catch(function () {});
+        $('installBtn').addEventListener('click', function () {
+          d.install.request().then(function (r) {
+            $('installHint').textContent = r === 'installed' ? 'Installing. Look for Flowtide Timer in your Applications folder when it finishes.' :
+              r === 'cancelled' ? 'Install cancelled.' : 'Install is not available here. Open this page in the Claude desktop app.';
+          }).catch(function () {});
+        });
+      }
+    }).catch(function () { desktop = null; });
+  }
+
+  // App blocking: only available when the page is served by the Mac app's local helper.
+  var helper = null, appsCache = [], blockedApps = load('flowtide.blocked', []), lastSent = '', lastSentAt = 0;
+  if (!Array.isArray(blockedApps)) blockedApps = [];
+  function api(path) {
+    return fetch(path, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function blockActive() { return !!(helper && running && mode === 'focus' && cfg.block && blockedApps.length); }
+  function updateBlockStatus() {
+    var n = blockedApps.length;
+    $('blockStatus').textContent = !n ? 'Select the apps to block.' :
+      blockActive() ? 'Blocking ' + n + ' app' + (n === 1 ? '' : 's') + ' now.' :
+      cfg.block ? n + ' app' + (n === 1 ? '' : 's') + ' will be blocked during focus sessions.' : 'Blocking is off.';
+  }
+  function renderApps() {
+    var q = ($('appFilter').value || '').toLowerCase(), box = $('appList');
+    box.textContent = '';
+    appsCache.forEach(function (a, i) {
+      if (q && a.name.toLowerCase().indexOf(q) < 0) return;
+      var label = document.createElement('label'); label.className = 'check'; label.setAttribute('for', 'app-' + i);
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'app-' + i;
+      cb.checked = blockedApps.indexOf(a.name) >= 0; cb.disabled = !!a.locked;
+      cb.addEventListener('change', function () {
+        var at = blockedApps.indexOf(a.name);
+        if (cb.checked && at < 0) blockedApps.push(a.name);
+        if (!cb.checked && at >= 0) blockedApps.splice(at, 1);
+        save('flowtide.blocked', blockedApps); syncBlock(true); updateBlockStatus();
+      });
+      var span = document.createElement('span');
+      span.textContent = a.name + (a.locked ? ' (shows this timer)' : '') + (a.running && !a.locked ? ' · open now' : '');
+      label.appendChild(cb); label.appendChild(span); box.appendChild(label);
+    });
+  }
+  function syncBlock(force) {
+    if (!helper) return;
+    var active = blockActive();
+    var body = JSON.stringify({ active: active, blocked: blockedApps, mode: cfg.blockMode, until: active ? endAt : 0 });
+    var now = Date.now();
+    if (!force && body === lastSent && now - lastSentAt < 4000) return;
+    lastSent = body; lastSentAt = now;
+    fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); updateBlockStatus(); })
+      .catch(function () { $('blockStatus').textContent = 'Lost contact with the blocker. Reopen Flowtide Timer.'; });
+  }
+  $('cfgBlock').addEventListener('change', function () { cfg.block = this.checked; save('flowtide.cfg', cfg); syncBlock(true); updateBlockStatus(); });
+  $('cfgBlockMode').addEventListener('change', function () { cfg.blockMode = this.value; save('flowtide.cfg', cfg); syncBlock(true); });
+  $('appFilter').addEventListener('input', renderApps);
+  if (location.protocol === 'http:') {
+    api('/api/ping').then(function (j) {
+      if (!j || j.helper !== 'flowtide') return;
+      helper = j; $('blockSection').hidden = false; updateBlockStatus();
+      $('notionKeyBox').hidden = false;
+      api('/api/notion/status').then(function (s) {
+        helperToken = !!s.hasToken;
+        if (helperToken) $('notionKey').placeholder = 'Saved. Paste a new key to replace it.';
+        notionIdle(); loadNotionTotals(); flushNotion();
+      }).catch(function () {});
+      return api('/api/apps').then(function (r) { appsCache = r.apps || []; renderApps(); });
+    }).catch(function () {});
+    setInterval(function () { syncBlock(false); }, 1000);
+    window.addEventListener('pagehide', function () {
+      if (helper && navigator.sendBeacon) {
+        navigator.sendBeacon('/api/state', new Blob([JSON.stringify({ active: false, blocked: blockedApps, mode: cfg.blockMode, until: 0 })], { type: 'application/json' }));
+      }
+    });
+  }
+
+  // Task note
+  $('task').value = savedTask;
+  $('task').addEventListener('input', function () { save('flowtide.task', this.value); });
+
+  fillCfg(); remaining = total(); render(); renderStats(); notionIdle();
+})();
+</script>
+</body>
+</html>
