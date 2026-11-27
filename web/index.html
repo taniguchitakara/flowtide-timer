@@ -125,6 +125,28 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .day.today:not(.done) { animation: pulse 1.6s ease-in-out infinite; }
 .bonus-total { display: flex; align-items: baseline; justify-content: center; gap: 10px; color: var(--muted); font-size: 14px; }
 .bonus-total b { color: var(--ink); font-family: var(--font-display); font-size: 28px; font-variant-numeric: tabular-nums; }
+.chart { display: flex; flex-direction: column; gap: 8px; text-align: left; border-top: 1px solid var(--line); padding-top: 14px; }
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chart-head h3 { margin: 0; font-size: 14px; }
+.chart-head .seg { transform: scale(.9); transform-origin: right center; }
+.chart-sum { margin: 0; font-size: 12px; color: var(--muted); }
+.chart-wrap { position: relative; }
+.chart-wrap svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .axis { fill: var(--muted); font-size: 10px; font-family: var(--font-display); }
+.chart .val { fill: var(--ink); font-size: 10px; font-family: var(--font-display); text-anchor: middle; }
+.chart .bar { fill: var(--accent); opacity: .55; }
+.chart .bar.today { opacity: 1; }
+.chart .hit { fill: transparent; cursor: default; outline: none; }
+.chart .hit:hover + .bar, .chart .hit:focus + .bar { opacity: 1; }
+.chart .hit:focus-visible { stroke: var(--ink); stroke-width: 1.5; }
+.chart-tip { position: absolute; pointer-events: none; transform: translate(-50%, -100%); background: var(--ink); color: var(--bg); font-size: 12px; padding: 4px 8px; border-radius: 8px; white-space: nowrap; z-index: 2; }
+.chart-tip[hidden] { display: none; }
+.chart details summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+.chart table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.chart th, .chart td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.chart td:last-child, .chart th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-empty { margin: 0; font-size: 12px; color: var(--muted); }
 @keyframes stamp { from { transform: scale(3) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 .hint { font-size: 12px; color: var(--muted); margin: 0; }
@@ -234,6 +256,18 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     <p class="bonus-sub" id="bonusSub"></p>
     <div class="days" id="bonusDays"></div>
     <div class="bonus-total"><span>Flow points</span><b id="bonusPoints">0</b></div>
+    <section class="chart" aria-labelledby="chartTitle">
+      <div class="chart-head">
+        <h3 id="chartTitle">Focus time per day</h3>
+        <div class="seg" role="group" aria-label="Range">
+          <button type="button" id="rng7" aria-pressed="true">7 days</button>
+          <button type="button" id="rng30" aria-pressed="false">30 days</button>
+        </div>
+      </div>
+      <p class="chart-sum" id="chartSum"></p>
+      <div class="chart-wrap" id="chartWrap"><div class="chart-tip" id="chartTip" hidden></div></div>
+      <details><summary>View as table</summary><table id="chartTable"><thead><tr><th>Day</th><th>Focus time</th></tr></thead><tbody></tbody></table></details>
+    </section>
     <button class="btn btn-primary" id="bonusAction" type="button">Claim today's bonus</button>
   </div>
 </div>
@@ -334,6 +368,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     if (!active(days[dayKey(d)])) d.setDate(d.getDate() - 1);
     while (active(days[dayKey(d)])) { streak++; d.setDate(d.getDate() - 1); }
     $('sStreak').textContent = streak;
+    if (typeof renderChart === 'function' && !$('bonus').hidden) renderChart();
     if (notionRows) $('statsSource').textContent = 'Totals from your Focus Sessions database in Notion (latest 500 entries).';
   }
 
@@ -768,11 +803,59 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     $('bonusAction').textContent = bonusPlan.already ? 'Close' : 'Claim today\'s bonus';
     showPoints(login.points);
   }
+
+  // Bar chart of accumulated focus minutes per day (shown in the daily dialog).
+  var chartRange = 7, SVGNS = 'http://www.w3.org/2000/svg';
+  function fmtMin(m) { m = Math.round(m); return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60 ? m % 60 + 'm' : '') : m + 'm'; }
+  function niceMax(v) { var steps = [30, 60, 120, 180, 240, 300, 480, 600, 900, 1200]; for (var i = 0; i < steps.length; i++) if (v <= steps[i]) return steps[i]; return Math.ceil(v / 300) * 300; }
+  function el(n, a) { var e = document.createElementNS(SVGNS, n); for (var k in a) e.setAttribute(k, a[k]); return e; }
+  function renderChart() {
+    var days = notionRows ? notionDays() : stats.days, list = [], i, d, tot = 0, max = 0;
+    for (i = chartRange - 1; i >= 0; i--) {
+      d = new Date(); d.setDate(d.getDate() - i);
+      var t = days[dayKey(d)], m = t ? Number(t.min) || 0 : 0;
+      list.push({ date: d, min: m, today: i === 0 }); tot += m; if (m > max) max = m;
+    }
+    $('rng7').setAttribute('aria-pressed', String(chartRange === 7)); $('rng30').setAttribute('aria-pressed', String(chartRange === 30));
+    $('chartSum').textContent = tot ? 'Total ' + fmtMin(tot) + ' · average ' + fmtMin(tot / chartRange) + ' per day' : 'No focus time recorded in this period yet. Finish a session to fill the first bar.';
+    var W = 360, H = 170, L = 34, R = 6, T = 14, B = 22, top = niceMax(max), pw = W - L - R, ph = H - T - B, slot = pw / chartRange, bw = Math.min(24, slot * .62);
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Bar chart of focus minutes per day for the last ' + chartRange + ' days. ' + (tot ? 'Total ' + fmtMin(tot) + '.' : 'No data yet.') });
+    [0, .5, 1].forEach(function (f) {
+      var y = T + ph - ph * f;
+      svg.appendChild(el('line', { class: 'grid', x1: L, x2: W - R, y1: y, y2: y }));
+      var tx = el('text', { class: 'axis', x: L - 6, y: y + 3, 'text-anchor': 'end' }); tx.textContent = f ? fmtMin(top * f) : '0'; svg.appendChild(tx);
+    });
+    var tip = $('chartTip'), wrap = $('chartWrap'), body = $('chartTable').tBodies[0]; body.textContent = '';
+    list.forEach(function (it, idx) {
+      var cx = L + slot * idx + slot / 2, h = it.min > 0 ? Math.max(3, ph * it.min / top) : 0, x = cx - bw / 2, y = T + ph - h, r = Math.min(4, h);
+      var label = it.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + (it.min ? fmtMin(it.min) : 'no focus time');
+      var tr = document.createElement('tr'), c1 = document.createElement('td'), c2 = document.createElement('td');
+      c1.textContent = it.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' }); c2.textContent = it.min ? fmtMin(it.min) : '-';
+      tr.appendChild(c1); tr.appendChild(c2); body.appendChild(tr);
+      var hit = el('rect', { class: 'hit', x: cx - slot / 2, y: T, width: slot, height: ph, tabindex: '0', 'aria-label': label });
+      function show() { tip.textContent = label; tip.hidden = false; tip.style.left = (cx / W * wrap.clientWidth) + 'px'; tip.style.top = (Math.max(y, T) / H * wrap.clientHeight - 4) + 'px'; }
+      hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
+      hit.addEventListener('mouseleave', function () { tip.hidden = true; }); hit.addEventListener('blur', function () { tip.hidden = true; });
+      svg.appendChild(hit);
+      if (h) svg.appendChild(el('path', { class: 'bar' + (it.today ? ' today' : ''), d: 'M' + x + ',' + (T + ph) + 'V' + (y + r) + 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + y + ' ' + (x + bw) + ',' + (y + r) + 'V' + (T + ph) + 'Z' }));
+      if (it.min && (it.min === max || it.today) && chartRange === 7) { var v = el('text', { class: 'val', x: cx, y: y - 4 }); v.textContent = fmtMin(it.min); svg.appendChild(v); }
+      var showX = chartRange === 7 || idx % 7 === chartRange % 7 || it.today;
+      if (showX && !(chartRange === 30 && !it.today && idx > chartRange - 4)) {
+        var xl = el('text', { class: 'axis', x: cx, y: H - 6, 'text-anchor': 'middle' });
+        xl.textContent = chartRange === 7 ? it.date.toLocaleDateString(undefined, { weekday: 'short' }) : (it.date.getMonth() + 1) + '/' + it.date.getDate(); svg.appendChild(xl);
+      }
+    });
+    var old = wrap.querySelector('svg'); if (old) wrap.removeChild(old);
+    wrap.insertBefore(svg, tip);
+  }
+  $('rng7').addEventListener('click', function () { chartRange = 7; renderChart(); });
+  $('rng30').addEventListener('click', function () { chartRange = 30; renderChart(); });
   function openBonus() {
     bonusPlan = planLogin(login, dayKey(), yesterdayKey());
     bonusLastFocus = document.activeElement;
     renderBonus();
     $('bonus').hidden = false;
+    renderChart();
     $('bonusAction').focus();
   }
   function closeBonus() {
