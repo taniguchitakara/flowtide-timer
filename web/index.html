@@ -287,7 +287,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
   }
   function sendStore(key, val) {
-    fetch('/api/store', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key, value: val }) }).catch(function () {});
+    fetch('/api/store', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key, value: val }), keepalive: true }).catch(function () {});
   }
   function save(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
@@ -524,7 +524,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 
   function notionBackend() { return !!mcp || !!(helper && helperToken); }
   function helperPost(path, body) {
-    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
       .then(function (r) { return r.json(); })
       .then(function (j) { if (!j.ok) { var e = new Error(j.error || 'error'); e.code = j.error || 'error'; throw e; } return j; });
   }
@@ -581,16 +581,16 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     }) : helperPost('/api/notion/log', { task: item.task, minutes: item.minutes, completed: item.completed !== false, ended: item.ended });
     return sending.then(function () {
       pending.shift(); save('flowtide.pending', pending);
-      flushing = false;
+      flushing = false; lastNotionError = null;
       if (pending.length) return flushNotion();
       setNotionStatus('Logged to Notion at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
       $('notionRetry').hidden = true;
       return loadNotionTotals();
     }).catch(function (e) {
       // A failed write may still have run, so the entry stays queued and is re-sent only on a click.
-      flushing = false;
+      flushing = false; lastNotionError = e && e.code;
       $('notionRetry').hidden = false;
-      setNotionStatus(errorMessage(e));
+      setNotionStatus(errorMessage(e) + (retryable(e && e.code) ? ' Trying again automatically.' : ''));
     });
   }
   // Read focus rows back from Notion so the totals match the database.
@@ -622,6 +622,15 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
         $('statsSource').textContent = 'Could not read Notion (' + ((e && e.code) || 'unexpected result') + '). Showing totals from this browser.';
       });
   }
+  // Sessions that could not be sent are kept and retried by themselves when the problem looks temporary.
+  var lastNotionError = null;
+  function retryable(code) { return !code || ['network', 'http_429', 'http_500', 'http_502', 'http_503', 'http_504', 'rate_limited', 'internal_server_error', 'service_unavailable', 'server_not_connected', 'error'].indexOf(code) !== -1 || String(code).indexOf('http_5') === 0; }
+  function autoFlush() { if (pending.length && !flushing && notionBackend() && cfg.notion && (lastNotionError === null || retryable(lastNotionError))) flushNotion(); }
+  setInterval(autoFlush, 45000);
+  window.addEventListener('online', autoFlush);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) autoFlush(); });
+  // Closing the window mid-session keeps the focus time done so far (one minute or more).
+  window.addEventListener('pagehide', function () { if (mode === 'focus' && (running || workedMs > 0)) { try { settleWork(); } catch (e) {} } });
   $('cfgNotion').addEventListener('change', function () {
     cfg.notion = this.checked; save('flowtide.cfg', cfg); notionIdle();
     if (cfg.notion) { loadNotionTotals(); } else { notionRows = null; renderStats(); $('statsSource').textContent = 'Totals from this browser.'; }
@@ -636,7 +645,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     }).catch(function (e) { setNotionStatus(errorMessage(e)); });
   });
   if (window.claude && typeof window.claude.use === 'function') {
-    window.claude.use('mcp').then(function (m) { mcp = m; notionIdle(); loadNotionTotals(); }).catch(function () { mcp = null; });
+    window.claude.use('mcp').then(function (m) { mcp = m; notionIdle(); loadNotionTotals(); flushNotion(); }).catch(function () { mcp = null; });
   }
 
   // Desktop app extras: menu-bar countdown, notification, app icon, install button.
