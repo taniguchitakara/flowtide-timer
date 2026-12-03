@@ -146,6 +146,11 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .chart table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
 .chart th, .chart td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
 .chart td:last-child, .chart th:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.kpi { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; text-align: center; }
+.kpi b { display: block; font-family: var(--font-display); font-size: 20px; font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 11px; color: var(--muted); }
+.chart { border-top: 0; padding-top: 0; }
 .chart-empty { margin: 0; font-size: 12px; color: var(--muted); }
 @keyframes stamp { from { transform: scale(3) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
@@ -164,6 +169,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   <header>
     <h1><span class="dot"></span>Flowtide Timer</h1>
     <div class="head-actions">
+      <button class="icon-btn" id="statsOpen" type="button">Stats</button>
       <button class="icon-btn" id="bonusOpen" type="button" aria-label="Daily login bonus">★ <span id="pointsNum">0</span></button>
       <button class="icon-btn" id="settingsBtn" aria-expanded="false" aria-controls="settings">Settings</button>
     </div>
@@ -256,19 +262,25 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     <p class="bonus-sub" id="bonusSub"></p>
     <div class="days" id="bonusDays"></div>
     <div class="bonus-total"><span>Flow points</span><b id="bonusPoints">0</b></div>
+    <button class="btn btn-primary" id="bonusAction" type="button">Claim today's bonus</button>
+  </div>
+</div>
+<div class="bonus" id="statsDlg" role="dialog" aria-modal="true" aria-labelledby="chartTitle" hidden>
+  <div class="bonus-card">
     <section class="chart" aria-labelledby="chartTitle">
       <div class="chart-head">
-        <h3 id="chartTitle">Focus time per day</h3>
+        <h3 id="chartTitle">Focus time</h3>
         <div class="seg" role="group" aria-label="Range">
           <button type="button" id="rng7" aria-pressed="true">7 days</button>
           <button type="button" id="rng30" aria-pressed="false">30 days</button>
         </div>
       </div>
+      <div class="kpis" id="chartKpis"></div>
       <p class="chart-sum" id="chartSum"></p>
       <div class="chart-wrap" id="chartWrap"><div class="chart-tip" id="chartTip" hidden></div></div>
       <details><summary>View as table</summary><table id="chartTable"><thead><tr><th>Day</th><th>Focus time</th></tr></thead><tbody></tbody></table></details>
     </section>
-    <button class="btn btn-primary" id="bonusAction" type="button">Claim today's bonus</button>
+    <button class="btn btn-primary" id="statsClose" type="button">Close</button>
   </div>
 </div>
 <script>
@@ -368,7 +380,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     if (!active(days[dayKey(d)])) d.setDate(d.getDate() - 1);
     while (active(days[dayKey(d)])) { streak++; d.setDate(d.getDate() - 1); }
     $('sStreak').textContent = streak;
-    if (typeof renderChart === 'function' && !$('bonus').hidden) renderChart();
+    if (typeof renderChart === 'function' && !$('statsDlg').hidden) renderChart();
     if (notionRows) $('statsSource').textContent = 'Totals from your Focus Sessions database in Notion (latest 500 entries).';
   }
 
@@ -479,7 +491,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 
   document.addEventListener('keydown', function (e) {
     var tag = (e.target.tagName || '').toLowerCase();
-    if (!$('bonus').hidden) return;
+    if (!$('bonus').hidden || !$('statsDlg').hidden) return;
     if (tag === 'input' || tag === 'textarea') return;
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.key === 'r' || e.key === 'R') { $('resetBtn').click(); }
@@ -826,7 +838,11 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       list.push({ date: d, min: m, today: i === 0 }); tot += m; if (m > max) max = m;
     }
     $('rng7').setAttribute('aria-pressed', String(chartRange === 7)); $('rng30').setAttribute('aria-pressed', String(chartRange === 30));
-    $('chartSum').textContent = tot ? 'Total ' + fmtMin(tot) + ' · average ' + fmtMin(tot / chartRange) + ' per day' : 'No focus time recorded in this period yet. Finish a session to fill the first bar.';
+    var tk = days[dayKey()], todayMin = tk ? Number(tk.min) || 0 : 0, kb = $('chartKpis'); kb.textContent = '';
+    [['Today', fmtMin(todayMin) || '0m'], [chartRange === 7 ? 'Last 7 days' : 'Last 30 days', tot ? fmtMin(tot) : '0m'], ['Best day', max ? fmtMin(max) : '-']].forEach(function (k) {
+      var d1 = document.createElement('div'), b1 = document.createElement('b'), s1 = document.createElement('span'); d1.className = 'kpi'; b1.textContent = k[1]; s1.textContent = k[0]; d1.appendChild(b1); d1.appendChild(s1); kb.appendChild(d1);
+    });
+    $('chartSum').textContent = tot ? 'Bars show minutes of focus per day. Today is the darkest bar.' : 'Nothing recorded yet. Finish a focus session and your first bar appears here.';
     var W = 360, H = 170, L = 34, R = 6, T = 14, B = 22, top = niceMax(max), pw = W - L - R, ph = H - T - B, slot = pw / chartRange, bw = Math.min(24, slot * .62);
     var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Bar chart of focus minutes per day for the last ' + chartRange + ' days. ' + (tot ? 'Total ' + fmtMin(tot) + '.' : 'No data yet.') });
     [0, .5, 1].forEach(function (f) {
@@ -864,13 +880,19 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     bonusLastFocus = document.activeElement;
     renderBonus();
     $('bonus').hidden = false;
-    renderChart();
     $('bonusAction').focus();
   }
   function closeBonus() {
     $('bonus').hidden = true;
+    if (statsAfterBonus) { statsAfterBonus = false; openStats(); return; }
     if (bonusLastFocus && bonusLastFocus.focus) bonusLastFocus.focus();
   }
+  var statsAfterBonus = false, statsLastFocus = null;
+  function openStats() { statsLastFocus = statsLastFocus || document.activeElement; renderChart(); $('statsDlg').hidden = false; $('statsClose').focus(); }
+  function closeStats() { $('statsDlg').hidden = true; if (statsLastFocus && statsLastFocus.focus) statsLastFocus.focus(); statsLastFocus = null; }
+  $('statsOpen').addEventListener('click', function () { statsLastFocus = document.activeElement; openStats(); });
+  $('statsClose').addEventListener('click', closeStats);
+  $('statsDlg').addEventListener('click', function (e) { if (e.target === $('statsDlg')) closeStats(); });
   function confettiBurst(count) {
     if (reduceMotion) return;
     var cv = $('confetti'), card = $('bonusCard');
@@ -913,6 +935,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   $('bonusOpen').addEventListener('click', openBonus);
   $('bonus').addEventListener('click', function (e) { if (e.target === $('bonus') && bonusPlan && bonusPlan.already) closeBonus(); });
   document.addEventListener('keydown', function (e) {
+    if (!$('statsDlg').hidden) { if (e.key === 'Escape') closeStats(); return; }
     if ($('bonus').hidden) return;
     if (e.key === 'Escape') { closeBonus(); }
     else if (e.key === 'Tab') { e.preventDefault(); $('bonusAction').focus(); }   // keep focus inside the dialog
@@ -920,7 +943,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   $('cfgLoginBonus').addEventListener('change', function () { cfg.loginBonus = this.checked; save('flowtide.cfg', cfg); });
   function maybeShowLogin() {
     showPoints(login.points);
-    if (cfg.loginBonus !== false && login.last !== dayKey()) openBonus();
+    if (cfg.loginBonus !== false && login.last !== dayKey()) { statsAfterBonus = true; openBonus(); }
   }
 
   // Task note
