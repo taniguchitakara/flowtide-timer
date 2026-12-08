@@ -6,6 +6,7 @@ Listens on 127.0.0.1 only. HOST_APP is the browser that shows the timer; it can 
 Blocking switches off by itself when the session's end time passes, when the page stops sending
 heartbeats, or when the page is closed.
 """
+import re
 import json
 import os
 import subprocess
@@ -249,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 return self._send(404, {"error": "missing page"})
         if self.path == "/api/ping":
-            return self._send(200, {"ok": True, "helper": "flowtide", "v": 3, "host": HOST_APP})
+            return self._send(200, {"ok": True, "helper": "flowtide", "v": 4, "host": HOST_APP})
         if self.path == "/api/notion/status":
             return self._send(200, {"ok": True, "hasToken": bool(read_token())})
         if self.path == "/api/notion/totals":
@@ -271,9 +272,19 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin is not None and origin not in VALID_ORIGINS:
             return self._send(403, {"error": "bad origin"})
-        if self.path not in ("/api/state", "/api/store", "/api/notion/log", "/api/notion/token") \
+        if self.path not in ("/api/state", "/api/store", "/api/notion/log", "/api/notion/token", "/api/front") \
                 or "application/json" not in self.headers.get("Content-Type", ""):
             return self._send(400, {"error": "bad request"})
+        if self.path == "/api/front":
+            ok = False
+            if HOST_APP and re.fullmatch(r"[A-Za-z0-9 .\-]{1,60}", HOST_APP):
+                try:
+                    subprocess.run(["osascript", "-e", 'tell application "%s" to activate' % HOST_APP],
+                                   capture_output=True, timeout=8)
+                    ok = True
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            return self._send(200, {"ok": ok})
         if self.path in ("/api/notion/log", "/api/notion/token"):
             try:
                 length = min(int(self.headers.get("Content-Length", "0")), 65536)

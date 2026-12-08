@@ -218,6 +218,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       <label class="field" for="cfgLong">Long break<input type="number" id="cfgLong" min="1" max="90"></label>
       <label class="field" for="cfgEvery">Long break every<input type="number" id="cfgEvery" min="2" max="12"></label>
     </div>
+    <label class="check" for="cfgFront" id="frontRow" hidden><input type="checkbox" id="cfgFront"> Bring the app to the front when a session ends</label>
     <label class="check" for="cfgLoginBonus"><input type="checkbox" id="cfgLoginBonus"> Show the daily login bonus when I open the app</label>
     <label class="check" for="cfgAutoBreak"><input type="checkbox" id="cfgAutoBreak"> Start the break automatically after focus</label>
     <label class="check" for="cfgAuto"><input type="checkbox" id="cfgAuto"> Start the next focus session automatically after a break</label>
@@ -286,7 +287,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 <script>
 (function () {
   var C = 2 * Math.PI * 110;
-  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, notion: true, block: false, blockMode: 'hide' };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, notion: true, block: false, blockMode: 'hide' };
   var NOTION_DS = '4244ed59-96a5-81e6-868d-000bdd32338e'; // "Focus Sessions" database
   var cfg = Object.assign({}, DEFAULTS);
   var stats = { days: {} }; // { 'YYYY-MM-DD': {n:int, min:int} }
@@ -449,10 +450,17 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     document.title = fmt(remaining) + ' · ' + NAMES[mode] + ' · Flowtide';
   }
 
+  // Mac app: raise the timer window when a session ends so it cannot be missed.
+  function bringToFront() {
+    if (cfg.front === false) return;
+    try { window.focus(); } catch (e) {}
+    if (helper) fetch('/api/front', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
+  }
   function complete() {
     var go = false;
     chime();
     notifyDone();
+    bringToFront();
     if (mode === 'focus') {
       var k = dayKey(), t = stats.days[k] || { n: 0, min: 0 };
       t.n += 1; t.min += cfg.focus; stats.days[k] = t; save('flowtide.stats', stats);
@@ -508,7 +516,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   function fillCfg() {
     $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
     $('cfgEvery').value = cfg.every; $('cfgAuto').checked = cfg.auto; $('cfgAutoBreak').checked = cfg.autoBreak !== false; $('cfgSound').checked = cfg.sound;
-    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false;
+    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false; $('cfgFront').checked = cfg.front !== false;
     $('cfgBlock').checked = !!cfg.block; $('cfgBlockMode').value = cfg.blockMode === 'quit' ? 'quit' : 'hide';
   }
   function clamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
@@ -766,7 +774,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   if (location.protocol === 'http:') {
     api('/api/ping').then(function (j) {
       if (!j || j.helper !== 'flowtide') return;
-      helper = j; $('blockSection').hidden = false; updateBlockStatus();
+      helper = j; $('frontRow').hidden = false; $('blockSection').hidden = false; updateBlockStatus();
       $('notionKeyBox').hidden = false;
       api('/api/notion/status').then(function (s) {
         helperToken = !!s.hasToken;
@@ -940,6 +948,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     if (e.key === 'Escape') { closeBonus(); }
     else if (e.key === 'Tab') { e.preventDefault(); $('bonusAction').focus(); }   // keep focus inside the dialog
   });
+  $('cfgFront').addEventListener('change', function () { cfg.front = this.checked; save('flowtide.cfg', cfg); });
   $('cfgLoginBonus').addEventListener('change', function () { cfg.loginBonus = this.checked; save('flowtide.cfg', cfg); });
   function maybeShowLogin() {
     showPoints(login.points);
