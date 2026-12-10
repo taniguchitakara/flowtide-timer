@@ -158,6 +158,9 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .settings-block { display: flex; flex-direction: column; gap: 14px; }
 .settings-block[hidden] { display: none; }
 .field select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .applist { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .applist .check { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -239,11 +242,18 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       <a class="btn" id="notionLink" href="https://app.notion.com/p/4244ed5996a58189aa93dbc2fd52bba4" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;flex:1">Open Focus Sessions</a>
     </div>
     <div class="settings-block" id="blockSection" hidden>
-      <h2>Block apps while focusing</h2>
-      <label class="check" for="cfgBlock"><input type="checkbox" id="cfgBlock"> Block the selected apps during focus sessions</label>
+      <h2>Blocking while focusing</h2>
+      <label class="check" for="cfgBlock"><input type="checkbox" id="cfgBlock"> Block the selected apps and sites during focus sessions</label>
       <label class="field" for="cfgBlockMode">When a blocked app is open
         <select id="cfgBlockMode"><option value="hide">Hide it</option><option value="quit">Quit it</option></select>
       </label>
+      <h2>Block websites while focusing</h2>
+      <div class="chips" id="siteChips" role="group" aria-label="Common sites"></div>
+      <div class="controls"><input class="task" id="siteInput" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Add a site, e.g. youtube.com" aria-label="Site to block" style="flex:1"><button class="btn" id="siteAdd" type="button">Add</button></div>
+      <div class="chips" id="siteList" aria-label="Blocked sites"></div>
+      <p class="hint" id="siteStatus" role="status"></p>
+      <p class="hint">Works in Chrome, Safari, Brave, Edge and Arc. The first time, macOS asks whether Flowtide Timer may control your browser: choose OK. A blocked site is replaced by a note in the tab that is in front.</p>
+      <h2>Block apps while focusing</h2>
       <input class="task" id="appFilter" type="search" placeholder="Search apps" aria-label="Search apps">
       <div class="applist" id="appList" role="group" aria-label="Apps to block"></div>
       <p class="hint" id="blockStatus" role="status"></p>
@@ -731,12 +741,47 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   function api(path) {
     return fetch(path, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
   }
-  function blockActive() { return !!(helper && running && mode === 'focus' && cfg.block && blockedApps.length); }
+  // Websites: a list of domains the helper keeps out of the front browser tab during focus sessions.
+  var blockedSites = load('flowtide.sites', []);
+  if (!Array.isArray(blockedSites)) blockedSites = [];
+  var SITE_SUGGEST = [['YouTube', 'youtube.com'], ['X / Twitter', 'x.com'], ['Reddit', 'reddit.com'], ['Instagram', 'instagram.com'], ['Facebook', 'facebook.com'], ['TikTok', 'tiktok.com'], ['Netflix', 'netflix.com'], ['News', 'news.ycombinator.com']];
+  function cleanSite(v) {
+    v = String(v || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[\/?#]/)[0].replace(/:\d+$/, '');
+    return /^[a-z0-9]([a-z0-9.-]{0,98}[a-z0-9])?$/.test(v) && v.indexOf('.') > 0 ? v : '';
+  }
+  function setSite(d, on) {
+    var at = blockedSites.indexOf(d);
+    if (on && at < 0) blockedSites.push(d);
+    if (!on && at >= 0) blockedSites.splice(at, 1);
+    save('flowtide.sites', blockedSites); renderSites(); syncBlock(true); updateBlockStatus();
+  }
+  function renderSites() {
+    var chips = $('siteChips'), list = $('siteList'); chips.textContent = ''; list.textContent = '';
+    SITE_SUGGEST.forEach(function (x) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (blockedSites.indexOf(x[1]) >= 0 ? ' on' : '');
+      b.textContent = x[0]; b.setAttribute('aria-pressed', String(blockedSites.indexOf(x[1]) >= 0));
+      b.addEventListener('click', function () { setSite(x[1], blockedSites.indexOf(x[1]) < 0); }); chips.appendChild(b);
+    });
+    blockedSites.forEach(function (d) {
+      if (SITE_SUGGEST.some(function (x) { return x[1] === d; })) return;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip on'; b.textContent = d + ' \u00d7'; b.setAttribute('aria-label', 'Remove ' + d);
+      b.addEventListener('click', function () { setSite(d, false); }); list.appendChild(b);
+    });
+  }
+  function addSiteFromInput() {
+    var d = cleanSite($('siteInput').value);
+    if (!d) { $('siteStatus').textContent = 'Enter a site like youtube.com.'; return; }
+    $('siteInput').value = ''; $('siteStatus').textContent = ''; setSite(d, true);
+  }
+  $('siteAdd').addEventListener('click', addSiteFromInput);
+  $('siteInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addSiteFromInput(); } });
+  renderSites();
+  function blockActive() { return !!(helper && running && mode === 'focus' && cfg.block && (blockedApps.length || blockedSites.length)); }
   function updateBlockStatus() {
-    var n = blockedApps.length;
-    $('blockStatus').textContent = !n ? 'Select the apps to block.' :
-      blockActive() ? 'Blocking ' + n + ' app' + (n === 1 ? '' : 's') + ' now.' :
-      cfg.block ? n + ' app' + (n === 1 ? '' : 's') + ' will be blocked during focus sessions.' : 'Blocking is off.';
+    var n = blockedApps.length + blockedSites.length, what = n + ' item' + (n === 1 ? '' : 's');
+    $('blockStatus').textContent = !n ? 'Select apps or sites to block.' :
+      blockActive() ? 'Blocking ' + what + ' now.' :
+      cfg.block ? what + ' will be blocked during focus sessions.' : 'Blocking is off.';
   }
   function renderApps() {
     var q = ($('appFilter').value || '').toLowerCase(), box = $('appList');
@@ -760,12 +805,13 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   function syncBlock(force) {
     if (!helper) return;
     var active = blockActive();
-    var body = JSON.stringify({ active: active, blocked: blockedApps, mode: cfg.blockMode, until: active ? endAt : 0 });
+    var body = JSON.stringify({ active: active, blocked: blockedApps, sites: blockedSites, mode: cfg.blockMode, until: active ? endAt : 0 });
     var now = Date.now();
     if (!force && body === lastSent && now - lastSentAt < 4000) return;
     lastSent = body; lastSentAt = now;
     fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
-      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); updateBlockStatus(); })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { updateBlockStatus(); if (j && j.issue) $('siteStatus').textContent = j.issue; })
       .catch(function () { $('blockStatus').textContent = 'Lost contact with the blocker. Reopen Flowtide Timer.'; });
   }
   $('cfgBlock').addEventListener('change', function () { cfg.block = this.checked; save('flowtide.cfg', cfg); syncBlock(true); updateBlockStatus(); });
@@ -786,7 +832,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     setInterval(function () { syncBlock(false); }, 1000);
     window.addEventListener('pagehide', function () {
       if (helper && navigator.sendBeacon) {
-        navigator.sendBeacon('/api/state', new Blob([JSON.stringify({ active: false, blocked: blockedApps, mode: cfg.blockMode, until: 0 })], { type: 'application/json' }));
+        navigator.sendBeacon('/api/state', new Blob([JSON.stringify({ active: false, blocked: blockedApps, sites: blockedSites, mode: cfg.blockMode, until: 0 })], { type: 'application/json' }));
       }
     });
   }

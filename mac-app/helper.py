@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from urllib.parse import urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 47831
@@ -146,7 +147,8 @@ def notion_totals():
 
 
 lock = threading.Lock()
-state = {"active": False, "blocked": [], "mode": "hide", "until": 0.0, "seen": 0.0}
+state = {"active": False, "blocked": [], "sites": [], "mode": "hide", "until": 0.0, "seen": 0.0}
+site_issue = {"text": ""}
 last_request = [time.time()]
 last_quit = {}
 _app_cache = {"at": 0.0, "names": []}
@@ -198,6 +200,50 @@ def block(name, mode):
         osa('tell application "System Events" to set visible of process "%s" to false' % esc(name))
 
 
+CHROMIUM = ["Google Chrome", "Brave Browser", "Microsoft Edge", "Arc", "Chromium", "Vivaldi"]
+SITE_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,98}[a-z0-9])?$")
+BLOCKED_URL = "http://127.0.0.1:%d/blocked" % PORT
+
+
+def osa_full(script):
+    try:
+        out = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=8)
+        return out.returncode, out.stdout.strip(), out.stderr
+    except (OSError, subprocess.SubprocessError):
+        return 1, "", ""
+
+
+def host_blocked(url, sites):
+    try:
+        host = (urlparse(url).hostname or "").lower()
+    except ValueError:
+        return False
+    if host in ("127.0.0.1", "localhost", ""):
+        return False
+    return any(host == d or host.endswith("." + d) for d in sites)
+
+
+def block_sites(sites, running):
+    issue = ""
+    for app in CHROMIUM + ["Safari"]:
+        if app not in running:
+            continue
+        if app == "Safari":
+            get = 'tell application "Safari" to if (count of windows) > 0 then return URL of current tab of front window'
+            put = 'tell application "Safari" to set URL of current tab of front window to "%s"'
+        else:
+            get = 'tell application "%s" to if (count of windows) > 0 then return URL of active tab of front window' % app
+            put = 'tell application "%s" to set URL of active tab of front window to "%%s"' % app
+        code, out, err = osa_full(get)
+        if code != 0:
+            if "-1743" in err or "not allowed" in err.lower():
+                issue = "Allow Flowtide Timer to control %s in System Settings > Privacy & Security > Automation." % app
+            continue
+        if out and host_blocked(out, sites):
+            osa_full(put % BLOCKED_URL)
+    site_issue["text"] = issue
+
+
 def loop():
     while True:
         time.sleep(CYCLE_S)
@@ -208,9 +254,13 @@ def loop():
             if state["active"] and (now > state["until"] or now - state["seen"] > HEARTBEAT_S):
                 state["active"] = False
             active, blocked, mode = state["active"], list(state["blocked"]), state["mode"]
-        if not active or not blocked:
+            sites = list(state["sites"])
+        if not active or not (blocked or sites):
+            site_issue["text"] = ""
             continue
         running = running_apps()
+        if sites:
+            block_sites(sites, running)
         for name in blocked:
             if name in running and name not in PROTECTED and name != HOST_APP:
                 block(name, mode)
@@ -249,8 +299,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, page.replace(PLACEHOLDER, saved, 1), "text/html; charset=utf-8")
             except OSError:
                 return self._send(404, {"error": "missing page"})
+        if self.path.split("?")[0] == "/blocked":
+            page = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                    "<title>Blocked</title><body style=\"font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;"
+                    "background:#141211;color:#f2ede6;text-align:center\"><div><h1>Blocked during your focus session</h1>"
+                    "<p>This site is blocked by Flowtide Timer. Pause or finish the session to open it.</p></div>")
+            return self._send(200, page.encode(), "text/html; charset=utf-8")
         if self.path == "/api/ping":
-            return self._send(200, {"ok": True, "helper": "flowtide", "v": 4, "host": HOST_APP})
+            return self._send(200, {"ok": True, "helper": "flowtide", "v": 5, "host": HOST_APP})
         if self.path == "/api/notion/status":
             return self._send(200, {"ok": True, "hasToken": bool(read_token())})
         if self.path == "/api/notion/totals":
@@ -321,10 +377,12 @@ class Handler(BaseHTTPRequestHandler):
             until = float(body.get("until", 0)) / 1000.0
         except (TypeError, ValueError):
             until = 0.0
-        active = bool(body.get("active")) and bool(blocked) and until > time.time()
+        sites = [d.strip().lower() for d in body.get("sites", []) if isinstance(d, str)]
+        sites = [d for d in sites if SITE_RE.match(d)][:100]
+        active = bool(body.get("active")) and bool(blocked or sites) and until > time.time()
         with lock:
-            state.update(active=active, blocked=blocked, mode=mode, until=until, seen=time.time())
-        return self._send(200, {"ok": True, "active": active, "blocking": len(blocked)})
+            state.update(active=active, blocked=blocked, sites=sites, mode=mode, until=until, seen=time.time())
+        return self._send(200, {"ok": True, "active": active, "blocking": len(blocked), "sites": len(sites), "issue": site_issue["text"]})
 
 
 def main():
