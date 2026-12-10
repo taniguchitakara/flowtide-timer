@@ -37,3 +37,11 @@ The `NOTION_DB` and `NOTION_DS` values in this repo point at the author's own pr
 ## Security notes
 
 The helper rejects requests whose `Host` or `Origin` is not its own loopback address, accepts only installed app names, and only talks to the configured Notion database. Never commit your Notion key.
+
+## Native window (no Chrome or Safari)
+
+Run once in Terminal (needs `xcode-select --install` if `swiftc` is missing):
+
+    bash "$HOME/Applications/Flowtide Timer.app/Contents/Resources/build-native.sh"
+
+This compiles `mac-app/native/FlowtideTimer.swift` into the app, so Flowtide Timer opens in its own window with its own Dock icon. View → Keep on Top (⇧⌘T) pins the window above others.
