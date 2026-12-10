@@ -30,7 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
 
     func startHelper() {
         let p = ping()
-        if p.contains("\"v\": 5") && p.contains("\"host\": \"\(hostName)\"") { return }
+        if p.contains("\"v\": 6") && p.contains("\"host\": \"\(hostName)\"") { return }
         // An older helper (for example one started by the browser version) is replaced.
         let kill = Process()
         kill.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")

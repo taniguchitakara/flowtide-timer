@@ -239,6 +239,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     </div>
     <div class="controls">
       <button class="btn" id="notionRetry" type="button" hidden>Retry failed logs</button>
+      <button class="btn" id="notionCheck" type="button" hidden>Check connection</button>
       <a class="btn" id="notionLink" href="https://app.notion.com/p/4244ed5996a58189aa93dbc2fd52bba4" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;flex:1">Open Focus Sessions</a>
     </div>
     <div class="settings-block" id="blockSection" hidden>
@@ -655,6 +656,17 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   // Sessions that could not be sent are kept and retried by themselves when the problem looks temporary.
   var lastNotionError = null;
   function retryable(code) { return !code || ['network', 'http_429', 'http_500', 'http_502', 'http_503', 'http_504', 'rate_limited', 'internal_server_error', 'service_unavailable', 'server_not_connected', 'error'].indexOf(code) !== -1 || String(code).indexOf('http_5') === 0; }
+  // Mac app: ask Notion whether the saved key still works and the database is shared with it.
+  function checkNotion(manual) {
+    if (!helper || !helperToken || !cfg.notion || flushing) return;
+    if (manual) setNotionStatus('Checking the connection\u2026');
+    api('/api/notion/check').then(function (r) {
+      if (r.ok) { lastNotionError = null; notionIdle(); if (manual) setNotionStatus('Connected to Notion. ' + (pending.length ? pending.length + ' session(s) waiting to be logged.' : 'Everything is logged.')); autoFlush(); }
+      else { lastNotionError = r.error; $('notionRetry').hidden = false; setNotionStatus(errorMessage({ code: r.error })); }
+    }).catch(function () { if (manual) setNotionStatus('Could not reach the timer helper. Reopen Flowtide Timer.'); });
+  }
+  $('notionCheck').addEventListener('click', function () { checkNotion(true); });
+  setInterval(function () { checkNotion(false); }, 600000);
   function autoFlush() { if (pending.length && !flushing && notionBackend() && cfg.notion && (lastNotionError === null || retryable(lastNotionError))) flushNotion(); }
   setInterval(autoFlush, 45000);
   window.addEventListener('online', autoFlush);
@@ -671,7 +683,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     if (!value) { setNotionStatus('Paste your Notion key first.'); return; }
     helperPost('/api/notion/token', { token: value }).then(function () {
       field.value = ''; field.placeholder = 'Saved. Paste a new key to replace it.';
-      helperToken = true; notionIdle(); flushNotion(); loadNotionTotals();
+      helperToken = true; notionIdle(); flushNotion(); loadNotionTotals(); checkNotion(true);
     }).catch(function (e) { setNotionStatus(errorMessage(e)); });
   });
   if (window.claude && typeof window.claude.use === 'function') {
@@ -825,7 +837,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       api('/api/notion/status').then(function (s) {
         helperToken = !!s.hasToken;
         if (helperToken) $('notionKey').placeholder = 'Saved. Paste a new key to replace it.';
-        notionIdle(); loadNotionTotals(); flushNotion();
+        $('notionCheck').hidden = false; notionIdle(); loadNotionTotals(); flushNotion(); checkNotion(false);
       }).catch(function () {});
       return api('/api/apps').then(function (r) { appsCache = r.apps || []; renderApps(); });
     }).catch(function () {});

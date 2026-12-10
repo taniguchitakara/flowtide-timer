@@ -6,7 +6,7 @@ URL="http://127.0.0.1:$PORT/"
 HOST_APP="Safari"
 if [ -d "/Applications/Google Chrome.app" ]; then HOST_APP="Google Chrome"; fi
 
-alive() { curl -s --max-time 1 "${URL}api/ping" | grep -q '"v": 5'; }
+alive() { curl -s --max-time 1 "${URL}api/ping" | grep -q '"v": 6'; }
 
 if ! alive; then
   # Replace an older helper that may still be running from a previous version.

@@ -306,7 +306,12 @@ class Handler(BaseHTTPRequestHandler):
                     "<p>This site is blocked by Flowtide Timer. Pause or finish the session to open it.</p></div>")
             return self._send(200, page.encode(), "text/html; charset=utf-8")
         if self.path == "/api/ping":
-            return self._send(200, {"ok": True, "helper": "flowtide", "v": 5, "host": HOST_APP})
+            return self._send(200, {"ok": True, "helper": "flowtide", "v": 6, "host": HOST_APP})
+        if self.path == "/api/notion/check":
+            if not read_token():
+                return self._send(200, {"ok": False, "error": "no_token"})
+            code, res = notion("GET", "/databases/" + NOTION_DB)
+            return self._send(200, {"ok": code == 200, "error": "" if code == 200 else res.get("error", "error")})
         if self.path == "/api/notion/status":
             return self._send(200, {"ok": True, "hasToken": bool(read_token())})
         if self.path == "/api/notion/totals":
