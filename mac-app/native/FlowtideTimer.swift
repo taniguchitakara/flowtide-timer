@@ -52,14 +52,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         web = WKWebView(frame: .zero, configuration: cfg)
         web.navigationDelegate = self
         web.uiDelegate = self
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 840),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 820, height: 840),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = hostName
         window.contentView = web
         window.minSize = NSSize(width: 380, height: 560)
         window.center()
-        window.setFrameAutosaveName("FlowtideMainWindow")
+        window.setFrameAutosaveName("FlowtideMainWindowWide")
         buildMenu()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)

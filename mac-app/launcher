@@ -16,7 +16,7 @@ if ! alive; then
 fi
 
 if [ "$HOST_APP" = "Google Chrome" ]; then
-  open -na "Google Chrome" --args --app="$URL" --window-size=480,820
+  open -na "Google Chrome" --args --app="$URL" --window-size=820,840
 else
   open -a Safari "$URL"
 fi

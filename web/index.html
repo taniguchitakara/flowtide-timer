@@ -73,12 +73,12 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   padding: 8px 4px; border-radius: 9px; cursor: pointer;
 }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.ring-wrap { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; }
+.ring-wrap { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto; container-type: inline-size; }
 .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring-bg { stroke: var(--line); fill: none; stroke-width: 10; }
 .ring-fg { stroke: var(--accent); fill: none; stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset .25s linear, stroke .3s; }
 .readout { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
-.time { font-family: var(--font-display); font-size: clamp(44px, 14vw, 64px); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.time { font-family: var(--font-display); font-size: 21cqw; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; }
 .pips { display: flex; gap: 6px; margin-top: 6px; }
 .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
@@ -152,13 +152,17 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .kpi span { font-size: 11px; color: var(--muted); }
 .chart { border-top: 0; padding-top: 0; }
 .chart-empty { margin: 0; font-size: 12px; color: var(--muted); }
-.stage { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 6px 0 0; overflow: hidden; }
-.stage[hidden] { display: none; }
-.stage canvas { display: block; width: 100%; height: auto; }
-.bubble { position: absolute; top: 6px; max-width: 64%; background: #fff; color: #1e1a18; border: 2px solid #1e1a18; border-radius: 14px; padding: 5px 9px; font-size: 12px; font-weight: 700; line-height: 1.35; z-index: 2; }
+.timer-row { position: relative; }
+.timer-row.with-chars .ring-wrap { width: min(47%, 300px); }
+.stage { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.stage[hidden], .stage.anime canvas, .stage:not(.anime) svg { display: none; }
+.stage canvas, .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+@media (min-width: 620px) { .timer-card:has(.with-chars) { width: min(calc(100vw - 40px), 780px); align-self: center; } }
+@media (prefers-color-scheme: dark) { .stage svg { filter: drop-shadow(0 0 1.5px rgba(255,255,255,.75)); } }
+.bubble { position: absolute; top: -16px; max-width: 62%; background: #fff; color: #1e1a18; border: 2px solid #1e1a18; border-radius: 14px; padding: 5px 9px; font-size: 12px; font-weight: 700; line-height: 1.35; z-index: 2; }
 .bubble[hidden] { display: none; }
-.bubble.left { left: 10px; }
-.bubble.right { right: 10px; }
+.bubble.left { left: -8px; }
+.bubble.right { right: -8px; }
 @keyframes stamp { from { transform: scale(3) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 .hint { font-size: 12px; color: var(--muted); margin: 0; }
@@ -188,13 +192,14 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     </div>
   </header>
 
-  <section class="card" aria-label="Timer">
+  <section class="card timer-card" aria-label="Timer">
     <div class="seg" role="group" aria-label="Session type">
       <button id="m-focus" data-mode="focus" aria-pressed="true">Focus</button>
       <button id="m-short" data-mode="short" aria-pressed="false">Short break</button>
       <button id="m-long" data-mode="long" aria-pressed="false">Long break</button>
     </div>
 
+    <div class="timer-row" id="timerRow">
     <div class="ring-wrap">
       <svg viewBox="0 0 240 240" aria-hidden="true">
         <circle class="ring-bg" cx="120" cy="120" r="110"></circle>
@@ -206,6 +211,13 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
         <div class="pips" id="pips" aria-hidden="true"></div>
       </div>
     </div>
+      <div class="stage" id="stage" role="group" aria-label="Characters">
+        <canvas id="stageCv" width="10" height="10" aria-hidden="true"></canvas>
+        <svg id="stageAnime" aria-hidden="true"></svg>
+        <div class="bubble left" id="bubbleL" role="status" hidden></div>
+        <div class="bubble right" id="bubbleR" role="status" hidden></div>
+      </div>
+    </div>
 
     <input class="task" id="task" type="text" maxlength="80" placeholder="What are you focusing on?" aria-label="Current task">
 
@@ -214,12 +226,6 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       <button class="btn btn-primary" id="startBtn" title="Start or pause (Space)">Start</button>
       <button class="btn" id="skipBtn" title="Skip (S)">Skip</button>
     </div>
-  </section>
-
-  <section class="stage" id="stage" aria-label="Hiroshi and Hippie">
-    <div class="bubble left" id="bubbleL" role="status" hidden></div>
-    <div class="bubble right" id="bubbleR" role="status" hidden></div>
-    <canvas id="stageCv" width="880" height="390" aria-hidden="true"></canvas>
   </section>
 
   <section class="stats" aria-label="Today">
@@ -240,7 +246,14 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       <label class="field" for="cfgLong">Long break<input type="number" id="cfgLong" min="1" max="90"></label>
       <label class="field" for="cfgEvery">Long break every<input type="number" id="cfgEvery" min="2" max="12"></label>
     </div>
-    <label class="check" for="cfgChars"><input type="checkbox" id="cfgChars"> Show Hiroshi and Hippie (they give a ツッコミ when you open a blocked app or site)</label>
+    <label class="check" for="cfgChars"><input type="checkbox" id="cfgChars"> Show the characters (they give a ツッコミ when you open a blocked app or site)</label>
+    <label class="field" for="cfgCharStyle">Character style
+      <select id="cfgCharStyle"><option value="anime">Moe anime</option><option value="voxel">3D pixel</option></select>
+    </label>
+    <div class="grid2">
+      <label class="field" for="cfgCharL">Left character<select id="cfgCharL"><option value="momo">Momo</option><option value="mirai">Mirai</option><option value="hiroshi">Hiroshi</option><option value="hippie">Hippie</option></select></label>
+      <label class="field" for="cfgCharR">Right character<select id="cfgCharR"><option value="momo">Momo</option><option value="mirai">Mirai</option><option value="hiroshi">Hiroshi</option><option value="hippie">Hippie</option></select></label>
+    </div>
     <button class="btn" id="tsuPreview" type="button">Preview ツッコミ</button>
     <label class="check" for="cfgFront" id="frontRow" hidden><input type="checkbox" id="cfgFront"> Bring the app to the front when a session ends</label>
     <label class="check" for="cfgLoginBonus"><input type="checkbox" id="cfgLoginBonus"> Show the daily login bonus when I open the app</label>
@@ -319,7 +332,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 <script>
 (function () {
   var C = 2 * Math.PI * 110;
-  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, chars: true, notion: true, block: false, blockMode: 'hide', lang: 'auto' };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, chars: true, charStyle: 'anime', charL: 'momo', charR: 'mirai', notion: true, block: false, blockMode: 'hide', lang: 'auto' };
   var NOTION_DS = '4244ed59-96a5-81e6-868d-000bdd32338e'; // "Focus Sessions" database
   var cfg = Object.assign({}, DEFAULTS);
   var stats = { days: {} }; // { 'YYYY-MM-DD': {n:int, min:int} }
@@ -373,7 +386,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     ['What are you focusing on?', '何に集中しますか？', 'Woran arbeitest du?'], ['Current task', '現在のタスク', 'Aktuelle Aufgabe'],
     ['Reset', 'リセット', 'Reset'], ['Start', '開始', 'Start'], ['Pause', '一時停止', 'Pause'], ['Resume', '再開', 'Fortsetzen'], ['Skip', 'スキップ', 'Weiter'],
     ['Reset (R)', 'リセット (R)', 'Reset (R)'], ['Start or pause (Space)', '開始／一時停止 (スペース)', 'Start oder Pause (Leertaste)'], ['Skip (S)', 'スキップ (S)', 'Überspringen (S)'],
-    ['Hiroshi and Hippie', 'ヒロシとヒッピー', 'Hiroshi und Hippie'],
+    ['Characters', 'キャラクター', 'Figuren'], ['Left character', '左のキャラクター', 'Figur links'], ['Right character', '右のキャラクター', 'Figur rechts'], ['Momo', 'モモ', 'Momo'], ['Mirai', 'ミライ', 'Mirai'], ['Hiroshi', 'ヒロシ', 'Hiroshi'], ['Hippie', 'ヒッピー', 'Hippie'],
     ['Today', '今日', 'Heute'], ['Sessions today', '今日のセッション', 'Sitzungen heute'], ['Focus minutes', '集中した分数', 'Fokus-Minuten'], ['Day streak', '連続日数', 'Tage in Folge'],
     ['Totals from this browser.', 'このブラウザの記録です。', 'Summen aus diesem Browser.'],
     ['Totals from your Focus Sessions database in Notion (latest 500 entries).', 'NotionのFocus Sessionsデータベースの記録です（最新500件）。', 'Summen aus deiner Notion-Datenbank „Focus Sessions“ (letzte 500 Einträge).'],
@@ -381,7 +394,8 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     ['Showing totals from this browser.', 'このブラウザの記録を表示しています。', 'Es werden die Summen aus diesem Browser angezeigt.'],
     ['Could not read Notion ({0}).', 'Notionを読み込めませんでした（{0}）。', 'Notion konnte nicht gelesen werden ({0}).'],
     ['Durations (minutes)', '時間（分）', 'Dauer (Minuten)'], ['Long break every', '長い休憩までの回数', 'Lange Pause nach jeweils'],
-    ['Show Hiroshi and Hippie (they give a ツッコミ when you open a blocked app or site)', 'ヒロシとヒッピーを表示（ブロック中のアプリやサイトを開くとツッコミます）', 'Hiroshi und Hippie anzeigen (mit ツッコミ-Kommentar, wenn du eine blockierte App oder Website öffnest)'],
+    ['Show the characters (they give a ツッコミ when you open a blocked app or site)', 'キャラクターを表示（ブロック中のアプリやサイトを開くとツッコミます）', 'Figuren anzeigen (mit ツッコミ-Kommentar, wenn du eine blockierte App oder Website öffnest)'],
+    ['Character style', 'キャラクターの見た目', 'Stil der Figuren'], ['Moe anime', '萌えアニメ', 'Moe-Anime'], ['3D pixel', '3Dピクセル', '3D-Pixel'],
     ['Preview ツッコミ', 'ツッコミを試す', 'ツッコミ ansehen'],
     ['Bring the app to the front when a session ends', 'セッション終了時にアプリを最前面に出す', 'App am Ende einer Sitzung in den Vordergrund holen'],
     ['Show the daily login bonus when I open the app', 'アプリを開いたときにログインボーナスを表示', 'Täglichen Login-Bonus beim Öffnen anzeigen'],
@@ -692,7 +706,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   function fillCfg() {
     $('cfgLang').value = LANGS.indexOf(cfg.lang) >= 0 ? cfg.lang : 'auto'; $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
     $('cfgEvery').value = cfg.every; $('cfgAuto').checked = cfg.auto; $('cfgAutoBreak').checked = cfg.autoBreak !== false; $('cfgSound').checked = cfg.sound;
-    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false; $('cfgFront').checked = cfg.front !== false; $('cfgChars').checked = cfg.chars !== false;
+    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false; $('cfgFront').checked = cfg.front !== false; $('cfgChars').checked = cfg.chars !== false; $('cfgCharL').value = cfg.charL; $('cfgCharR').value = cfg.charR; $('cfgCharStyle').value = cfg.charStyle === 'voxel' ? 'voxel' : 'anime';
     $('cfgBlock').checked = !!cfg.block; $('cfgBlockMode').value = cfg.blockMode === 'quit' ? 'quit' : 'hide';
   }
   function clamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
@@ -1060,8 +1074,39 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     P('head', 4, 13, 8, 4, 1, 1, SKIN, DARK); P('head', 4, 12, 8, 4, 1, 1, '#8a5a3a', DARK);
     P('head', 3, 19, 3, 4, 1, 3, '#553623'); P('head', 5, 19, 2, 3, 1, 2, '#553623');
   }, { cx: 6, cz: 4, piv: { head: [6, 11, 4], armL: [0, 11, 3.5], armR: [12, 11, 3.5] } });
-  var CH = [HIROSHI, HIPPIE];
-  var PITCH = 0.5, SC = 13, LIGHT = [-0.35, 0.8, 0.5];
+  var PINK = '#d9416f', PINKL = '#f07f9f', PINKD = '#b02a55', CREAM = '#f6efe8', CRIM = '#c01f45', PALE = '#f3cdb0';
+  var MOMO = buildChar(function (P) {
+    P('body', 2, 0, 2, 3, 3, 3, CRIM); P('body', 6, 0, 2, 3, 3, 3, CRIM);                                      // legs
+    P('body', 1, 3, 1, 9, 7, 6, CREAM); P('body', 1, 3, 1, 9, 1, 6, CRIM);                                      // hoodie, hem
+    P('body', 3, 4, 6, 5, 2, 1, CRIM); P('body', 4, 7, 6, 1, 3, 1, CRIM); P('body', 6, 7, 6, 1, 3, 1, CRIM);    // pocket, strings
+    P('armL', -1, 4, 2, 2, 6, 3, CREAM); P('armL', -1, 4, 2, 2, 1, 3, CRIM); P('armL', -1, 3, 2, 2, 1, 3, PALE);
+    P('armR', 10, 4, 2, 2, 6, 3, CREAM); P('armR', 10, 4, 2, 2, 1, 3, CRIM); P('armR', 10, 3, 2, 2, 1, 3, PALE);
+    P('head', 1, 10, 0, 9, 9, 8, PALE); P('head', 1, 17, 0, 9, 2, 8, PINK); P('head', 1, 11, 0, 9, 7, 3, PINK); // face, crown, back hair
+    P('head', 1, 13, 3, 1, 4, 5, PINK); P('head', 9, 13, 3, 1, 4, 5, PINK);                                     // side locks
+    P('head', 1, 16, 7, 9, 3, 1, PINK); P('head', 2, 16, 7, 1, 3, 1, PINKL); P('head', 5, 15, 7, 1, 4, 1, PINKL); P('head', 8, 16, 7, 1, 3, 1, PINKL); P('head', 1, 13, 7, 1, 4, 1, PINKD); P('head', 9, 13, 7, 1, 4, 1, PINKD);
+    P('head', -1, 16, 2, 2, 2, 2, CRIM); P('head', -3, 10, 2, 2, 7, 3, PINK); P('head', -2, 9, 1, 2, 6, 2, PINKD); // side ponytail
+    P('head', 3, 13, 7, 1, 2, 1, WHITE); P('head', 4, 13, 7, 1, 2, 1, '#8e2f4c'); P('head', 6, 13, 7, 1, 2, 1, '#8e2f4c'); P('head', 7, 13, 7, 1, 2, 1, WHITE); // eyes
+    P('head', 3, 15, 7, 2, 1, 1, '#5a2036', DARK); P('head', 6, 15, 7, 2, 1, 1, '#5a2036', DARK);                 // lashes
+    P('head', 5, 11, 7, 1, 1, 1, '#a8605a', CRIM); P('head', 4, 11, 7, 1, 1, 1, PALE, CRIM); P('head', 6, 11, 7, 1, 1, 1, PALE, CRIM);
+  }, { cx: 5.5, cz: 4, piv: { head: [5.5, 10, 4], armL: [0, 10, 3.5], armR: [11, 10, 3.5] } });
+  var NAVYH = '#2b3f86', BLUEL = '#3f63c4', BLUE = '#2478c8', GOLD = '#f0b52e';
+  var MIRAI = buildChar(function (P) {
+    P('body', 1, 0, 1, 9, 10, 6, CREAM); P('body', 1, 0, 1, 9, 1, 6, BLUE); P('body', 1, 4, 1, 9, 2, 6, BLUE);    // long dress, hem, belt
+    P('body', 1, 9, 6, 2, 1, 1, BLUE); P('body', 8, 9, 6, 2, 1, 1, BLUE); P('body', 2, 8, 6, 2, 1, 1, BLUE); P('body', 7, 8, 6, 2, 1, 1, BLUE); P('body', 3, 7, 6, 2, 1, 1, BLUE); P('body', 6, 7, 6, 2, 1, 1, BLUE); // sailor collar
+    P('body', 4, 8, 6, 3, 1, 1, GOLD); P('body', 5, 7, 6, 1, 1, 1, GOLD);                                         // bow
+    P('armL', -1, 4, 2, 2, 6, 3, CREAM); P('armL', -1, 4, 2, 2, 1, 3, BLUE); P('armL', -1, 3, 2, 2, 1, 3, PALE);
+    P('armR', 10, 4, 2, 2, 6, 3, CREAM); P('armR', 10, 4, 2, 2, 1, 3, BLUE); P('armR', 10, 3, 2, 2, 1, 3, PALE);
+    P('head', 1, 10, 0, 9, 9, 8, PALE); P('head', 1, 17, 0, 9, 2, 8, NAVYH); P('head', 1, 11, 0, 9, 7, 4, NAVYH);
+    P('head', 1, 13, 4, 1, 4, 4, NAVYH); P('head', 9, 13, 4, 1, 4, 4, NAVYH);
+    P('head', 1, 16, 7, 9, 3, 1, NAVYH); P('head', 3, 16, 7, 1, 3, 1, BLUEL); P('head', 5, 16, 7, 1, 3, 1, BLUEL); P('head', 7, 16, 7, 1, 3, 1, BLUEL);
+    P('head', 1, 19, 2, 3, 2, 3, NAVYH); P('head', 7, 19, 2, 3, 2, 3, NAVYH);                                     // two buns
+    P('head', 3, 13, 7, 2, 1, 1, DARK); P('head', 6, 13, 7, 2, 1, 1, DARK);                                       // smiling eyes
+    P('head', 3, 14, 7, 2, 1, 1, PALE, BLUEL); P('head', 6, 14, 7, 2, 1, 1, PALE, BLUEL);                         // open while talking
+    P('head', 5, 11, 7, 1, 1, 1, '#c0605a', '#a92c3b'); P('head', 4, 11, 7, 1, 1, 1, PALE, '#a92c3b'); P('head', 6, 11, 7, 1, 1, 1, PALE, '#a92c3b');
+  }, { cx: 5.5, cz: 4, piv: { head: [5.5, 10, 4], armL: [0, 10, 3.5], armR: [11, 10, 3.5] } });
+  var VOXEL = { momo: MOMO, mirai: MIRAI, hiroshi: HIROSHI, hippie: HIPPIE };
+  function who(i) { var k = i ? cfg.charR : cfg.charL; return VOXEL[k] ? k : i ? 'mirai' : 'momo'; }
+  var PITCH = 0.5, SC = 12, LIGHT = [-0.35, 0.8, 0.5];
   function mul(a, b) { // 3x3 row-major
     var r = [], i, j; for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) r.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return r;
   }
@@ -1088,7 +1133,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
         var ax = [A[k], A[3 + k], A[6 + k]]; if (Math.abs(ax[2]) < 0.02) continue;
         var s = ax[2] > 0 ? 1 : -1, nx = [ax[0] * s, ax[1] * s, ax[2] * s];
         var u = [A[(k + 1) % 3], A[3 + (k + 1) % 3], A[6 + (k + 1) % 3]], w = [A[(k + 2) % 3], A[3 + (k + 2) % 3], A[6 + (k + 2) % 3]];
-        var lum = 0.55 + 0.62 * Math.max(0, nx[0] * LIGHT[0] + nx[1] * LIGHT[1] + nx[2] * LIGHT[2]);
+        var lum = 0.68 + 0.5 * Math.max(0, nx[0] * LIGHT[0] + nx[1] * LIGHT[1] + nx[2] * LIGHT[2]);
         col = 'rgb(' + Math.min(255, base[0] * lum | 0) + ',' + Math.min(255, base[1] * lum | 0) + ',' + Math.min(255, base[2] * lum | 0) + ')';
         var cx = it.x + nx[0] * 0.5, cy = it.y + nx[1] * 0.5, e = 0.53;
         sctx.fillStyle = col; sctx.beginPath();
@@ -1100,20 +1145,26 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       }
     }
   }
-  // Tsukkomi lines: [who speaks first (0 = Hiroshi, 1 = Hippie), first line, second line]. The second one answers with a chop.
+  // Tsukkomi exchanges: who starts (null = either one), the silly line, and the partner's answer with the paper fan.
   var TSUKKOMI = [
-    function (n) { return [0, 'おい、' + n + 'を開いたよね？', 'なんでやねん！今は集中の時間や！']; },
-    function (n) { return [1, '…' + n + 'か。悪くない選択だ。', '悪いわ！今すぐ閉じなさい！']; },
-    function (n) { return [0, n + 'は芸術やから…', '芸術ちゃうねん！仕事せえ！']; },
-    function (n) { return [1, '大統領にも休憩は大事だ。', '今は休憩ちゃうわ！' + n + '閉じい！']; },
-    function (n) { return [0, '見て見て、' + n + 'や！', '見るな見るな！集中や集中！']; }
+    [null, 'おい、{n}を開いたよね？', 'なんでやねん！今は集中の時間や！'],
+    [null, '見て見て、{n}や！', '見るな見るな！集中や集中！'],
+    [null, '1分だけ{n}見てもええ？', 'その1分が1時間になるんや！'],
+    ['momo', '{n}がモモを呼んでる…', '呼んでへんわ！仕事が呼んでるんや！'],
+    ['momo', 'これは{n}の研究やから…', 'どこの学会で発表すんねん！'],
+    ['mirai', 'えへへ、{n}開いちゃった〜', '笑ってごまかすな！'],
+    ['mirai', '{n}は未来への投資だよ〜', '投資ちゃうわ！ただの浪費や！'],
+    ['hiroshi', '{n}は芸術やから…', '芸術ちゃうねん！仕事せえ！'],
+    ['hippie', '…{n}か。悪くない選択だ。', '悪いわ！今すぐ閉じなさい！'],
+    ['hippie', '大統領にも休憩は大事だ。', '今は休憩ちゃうわ！{n}閉じい！']
   ];
   var tsu = null, lastTsuAt = 0, lastLine = -1;
   function startTsukkomi(kind, name) {
     var n = String(name || (kind === 'site' ? 'サイト' : 'アプリ')).slice(0, 18), i;
-    do { i = Math.floor(Math.random() * TSUKKOMI.length); } while (i === lastLine && TSUKKOMI.length > 1);
+    var fits = TSUKKOMI.map(function (l, k) { return k; }).filter(function (k) { var w = TSUKKOMI[k][0]; return k !== lastLine && (!w || w === who(0) || w === who(1)); });
+    i = fits[Math.floor(Math.random() * fits.length)];
     lastLine = i; lastTsuAt = Date.now();
-    tsu = { t0: performance.now(), lines: TSUKKOMI[i](n) };
+    tsu = { t0: performance.now(), lines: [TSUKKOMI[i][0] ? (who(0) === TSUKKOMI[i][0] ? 0 : 1) : Math.floor(Math.random() * 2), TSUKKOMI[i][1].replace('{n}', n), TSUKKOMI[i][2].replace('{n}', n)] };
     if (cfg.front !== false && typeof bringToFront === 'function') bringToFront();
     stageKick();
   }
@@ -1145,14 +1196,177 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     }
     return st;
   }
+  // ---- The same two brothers drawn as moe anime characters (SVG). Origin of each figure: between the feet.
+  var LINE = '#4a2c2a';
+  function animeEye(x, id, lash) {
+    return '<g transform="translate(' + x + ',-177)"><ellipse rx="17" ry="21" fill="#fff"/><ellipse cy="1" rx="14" ry="19" fill="url(#' + id + ')"/>' +
+      '<ellipse cy="1" rx="6.5" ry="10" fill="#1d1020"/><ellipse cx="-5" cy="-8" rx="5.5" ry="7" fill="#fff"/><circle cx="6" cy="9" r="3" fill="#fff"/><ellipse cy="14" rx="7" ry="3" fill="#fff" opacity=".45"/>' +
+      '<path d="' + (lash || 'M-19,-9 C-12,-25 12,-25 19,-9') + '" fill="none" stroke="' + LINE + '" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M' + (x < 0 ? '-18,-11 l-6,-5' : '18,-11 l6,-5') + '" stroke="' + LINE + '" stroke-width="3.5" stroke-linecap="round"/></g>';
+  }
+  function animeArm(side, sleeve, cuff, extra) { // hangs down from the shoulder; rotated by script
+    return '<g data-p="' + (side < 0 ? 'armL' : 'armR') + '"><g transform="translate(' + side * 36 + ',-114)">' + (extra || '') +
+      '<circle cy="58" r="12" fill="#ffe3cf" stroke="' + LINE + '" stroke-width="3"/>' +
+      '<path d="M-12,-4 C-16,18 -17,34 -15,48 L15,48 C17,34 16,18 12,-4 C8,-12 -8,-12 -12,-4Z" fill="' + sleeve + '" stroke="' + LINE + '" stroke-width="3" stroke-linejoin="round"/>' +
+      '<path d="M-15,42 h30 v8 h-30z" fill="' + cuff + '" stroke="' + LINE + '" stroke-width="2.5"/></g></g>';
+  }
+  var HARISEN = '<g data-p="fan" style="display:none"><path d="M-5,62 L-30,150 L-18,143 L-10,154 L0,145 L10,154 L18,143 L30,150 L5,62Z" fill="#fff" stroke="' + LINE + '" stroke-width="3" stroke-linejoin="round"/>' +
+    '<path d="M-3,72 L-18,143 M-1,72 L-10,152 M0,72 V145 M1,72 L10,152 M3,72 L18,143" stroke="#c9b8b4" stroke-width="2"/><path d="M-6,56 h12 v18 h-12z" fill="#e5484d" stroke="' + LINE + '" stroke-width="2.5"/></g>';
+  function animeFigure(o, i) {
+    var far = i ? 1 : -1, tail = far, propL = i ? HARISEN : o.prop, propR = i ? o.prop : HARISEN;
+    var L = 'stroke="' + LINE + '" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"';
+    return '<ellipse rx="62" ry="9" fill="#000" opacity=".12"/><g data-p="root">' + (o.human ? '' :
+      '<path d="M' + tail * 30 + ',-50 C' + tail * 92 + ',-34 ' + tail * 104 + ',-84 ' + tail * 80 + ',-96 C' + tail * 66 + ',-102 ' + tail * 62 + ',-84 ' + tail * 74 + ',-82" fill="none" stroke="' + LINE + '" stroke-width="13" stroke-linecap="round"/>' +
+      '<path d="M' + tail * 30 + ',-50 C' + tail * 92 + ',-34 ' + tail * 104 + ',-84 ' + tail * 80 + ',-96 C' + tail * 66 + ',-102 ' + tail * 62 + ',-84 ' + tail * 74 + ',-82" fill="none" stroke="' + o.hair + '" stroke-width="7" stroke-linecap="round"/>') +
+      '<g data-p="hairB">' + (o.behind || '') + '<path d="' + o.back + '" fill="' + o.hairDark + '" ' + L + '/></g>' +
+      o.legs + o.body + animeArm(-1, o.sleeve, o.cuff, propL) + animeArm(1, o.sleeve, o.cuff, propR) +
+      '<g data-p="head">' + (o.human ? '' :
+      '<g ' + L + '><circle cx="-80" cy="-186" r="21" fill="' + o.hair + '"/><circle cx="80" cy="-186" r="21" fill="' + o.hair + '"/></g><circle cx="-81" cy="-185" r="12" fill="#ffc9b8"/><circle cx="81" cy="-185" r="12" fill="#ffc9b8"/>') +
+      '<path d="M-68,-205 C-70,-160 -42,-130 0,-124 C42,-130 70,-160 68,-205 C66,-262 -66,-262 -68,-205Z" fill="#ffe9d9" ' + L + '/>' +
+      '<g fill="#ff8d97" opacity=".55"><ellipse cx="-47" cy="-153" rx="12" ry="7"/><ellipse cx="47" cy="-153" rx="12" ry="7"/></g>' +
+      '<g data-f="open">' + animeEye(-31, o.eye, o.lash) + animeEye(31, o.eye, o.lash) + '</g>' +
+      '<g data-f="happy" fill="none" ' + L.replace('3.5', '5') + '><path d="M-47,-170 C-41,-186 -23,-186 -17,-170"/><path d="M17,-170 C23,-186 41,-186 47,-170"/></g>' +
+      '<g data-f="squeeze" fill="none" ' + L.replace('3.5', '5') + '><path d="M-46,-190 L-20,-177 L-46,-164"/><path d="M46,-190 L20,-177 L46,-164"/></g>' +
+      '<g data-f="smile" fill="none" ' + L + '><path d="' + o.smile + '"/></g>' +
+      '<g data-f="talk"><path d="M-11,-150 C-4,-153 4,-153 11,-150 C11,-134 -11,-134 -11,-150Z" fill="#c8434f" ' + L + '/><path d="M4,-150 l3,6 l3,-6z" fill="#fff"/></g>' +
+      '<g data-f="shout"><path d="M-19,-152 C-8,-158 8,-158 19,-152 C20,-126 -20,-126 -19,-152Z" fill="#a92c3b" ' + L + '/><path d="M-10,-135 C-5,-142 5,-142 10,-135 C5,-131 -5,-131 -10,-135Z" fill="#ff8d97"/><path d="M-14,-153 l4,8 l4,-9z M14,-153 l-4,8 l-4,-9z" fill="#fff"/></g>' +
+      '<g data-f="wavy" fill="none" ' + L + '><path d="M-14,-145 q4.5,-8 9,0 t9,0 t9,0"/></g>' +
+      '<path d="' + o.bangs + '" fill="' + o.hair + '" ' + L + '/><path d="M-50,-236 C-30,-250 -8,-252 6,-250" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".35"/>' +
+      '<g data-f="calm" fill="none" ' + L + '><path d="' + o.brows + '"/></g><g data-f="angry" fill="none" ' + L.replace('3.5', '6') + '><path d="M-50,-214 L-18,-202 M50,-214 L18,-202"/></g>' +
+      o.hat +
+      '<g data-f="vein" fill="none" stroke="#e5323c" stroke-width="5" stroke-linecap="round" transform="translate(' + (i ? -58 : 58) + ',-250)"><path d="M-12,-4 Q-4,-4 -4,-12 M4,-12 Q4,-4 12,-4 M12,4 Q4,4 4,12 M-4,12 Q-4,4 -12,4"/></g>' +
+      '<g data-f="tear" fill="#8fd3ff" stroke="#3f8fc4" stroke-width="2"><path d="M-60,-172 c-10,12 -8,20 0,20 c8,0 8,-10 0,-20z M60,-172 c10,12 8,20 0,20 c-8,0 -8,-10 0,-20z"/></g>' +
+      '</g></g>';
+  }
+  var SK = 'stroke="' + LINE + '" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"';
+  function animeDefs() {
+    function g(id, a, b, c) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset=".55" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient>'; }
+    return '<defs>' + g('eyeHi', '#5b2a86', '#a45be0', '#ffb3ec') + g('eyeMi', '#16306e', '#3b7be0', '#a8e4ff') + g('eyeMo', '#7d1f42', '#d8557f', '#ffc4d4') + g('eyeHp', '#7a3a05', '#e08a1e', '#ffe58a') + '</defs>';
+  }
+  var ANIME = {};
+  ANIME.hiroshi = {
+    hair: '#b9764a', hairDark: '#8d5232', eye: 'eyeHi', sleeve: '#ff9d3c', cuff: '#fff6e8',
+    back: 'M-84,-200 C-92,-292 92,-292 84,-200 C92,-168 90,-140 70,-122 C62,-128 58,-128 50,-120 L-50,-120 C-58,-128 -62,-128 -70,-122 C-90,-140 -92,-168 -84,-200Z',
+    bangs: 'M-78,-168 C-98,-290 98,-290 78,-168 C74,-186 70,-200 60,-214 C59,-202 54,-195 46,-190 C45,-204 38,-216 28,-224 C27,-208 17,-198 4,-193 C7,-206 3,-217 -5,-226 C-11,-208 -25,-197 -40,-191 C-37,-203 -41,-213 -47,-219 C-56,-204 -70,-190 -78,-168Z',
+    smile: 'M-11,-148 C-8,-140 -1,-140 0,-147 C1,-140 8,-140 11,-148', brows: 'M-44,-211 q12,-7 23,-1 M44,-211 q-12,-7 -23,-1',
+    legs: '<g ' + SK + '><path d="M-28,-44 h22 v34 h-22z M6,-44 h22 v34 h-22z" fill="#ffe3cf"/><path d="M-30,-22 h26 v12 h-26z M4,-22 h26 v12 h-26z" fill="#fff"/><path d="M-36,-3 C-38,-16 -4,-18 -3,-3Z M36,-3 C38,-16 4,-18 3,-3Z" fill="#7b3fa0"/></g>',
+    body: '<path d="M-34,-128 C-46,-96 -56,-66 -60,-38 C-40,-30 40,-30 60,-38 C56,-66 46,-96 34,-128Z" fill="#ff9d3c" ' + SK + '/><path d="M-52,-62 C-30,-54 30,-54 52,-62 L55,-52 C30,-44 -30,-44 -55,-52Z" fill="#fff6e8" opacity=".85"/>' +
+      '<circle cx="-26" cy="-74" r="7" fill="#5ec4e8"/><circle cx="24" cy="-80" r="5" fill="#ff6b8f"/><circle cx="32" cy="-68" r="4" fill="#7ed67a"/>' +
+      '<path d="M-4,-116 C-30,-134 -34,-98 -4,-110 M4,-116 C30,-134 34,-98 4,-110" fill="#7b3fa0" ' + SK + '/><circle cy="-113" r="7" fill="#9a59c4" ' + SK + '/>',
+    prop: '<g transform="translate(0,60) rotate(-28)"><path d="M-5,-34 h10 v52 l-5,13 l-5,-13z" fill="#ffd84d" ' + SK + '/><path d="M-5,-34 h10 v9 h-10z" fill="#ff8d97"/><path d="M-2.5,25 l2.5,6 l2.5,-6z" fill="' + LINE + '"/></g>',
+    hat: '<g ' + SK + '><path d="M-74,-244 C-104,-302 26,-322 74,-262 C86,-246 60,-236 40,-240 C6,-250 -40,-246 -74,-244Z" fill="#8e4cc0"/><path d="M-14,-296 C-14,-306 -8,-312 0,-311" fill="none" stroke-width="7"/></g><path d="M-62,-262 C-40,-286 -10,-292 14,-288" fill="none" stroke="#c79be8" stroke-width="6" stroke-linecap="round"/>'
+  };
+  ANIME.hippie = {
+    hair: '#574a6e', hairDark: '#3b3150', eye: 'eyeHp', lash: 'M-20,-8 C-12,-19 12,-19 20,-8', sleeve: '#34477e', cuff: '#fff',
+    back: 'M-84,-200 C-94,-294 94,-294 84,-200 C96,-150 100,-100 84,-62 C78,-78 72,-84 62,-76 L-62,-76 C-72,-84 -78,-78 -84,-62 C-100,-100 -96,-150 -84,-200Z',
+    bangs: 'M-78,-158 C-102,-298 102,-298 78,-158 C77,-184 73,-202 62,-218 C52,-204 36,-194 18,-190 C24,-200 26,-210 24,-220 C4,-204 -26,-196 -50,-196 C-46,-204 -46,-210 -48,-216 C-60,-202 -72,-184 -78,-158Z',
+    smile: 'M-10,-146 C-4,-140 6,-141 12,-149', brows: 'M-46,-210 L-20,-208 M46,-210 L20,-208',
+    legs: '<g ' + SK + '><path d="M-32,-48 h30 v38 h-30z M2,-48 h30 v38 h-30z" fill="#2a3a68"/><path d="M-38,-3 C-40,-16 -3,-18 -2,-3Z M38,-3 C40,-16 3,-18 2,-3Z" fill="#6b3a2a"/></g>',
+    body: '<path d="M-36,-128 C-46,-100 -50,-70 -50,-40 C-34,-34 34,-34 50,-40 C50,-70 46,-100 36,-128Z" fill="#34477e" ' + SK + '/><path d="M-18,-130 L0,-74 L18,-130Z" fill="#fff" ' + SK + '/><path d="M-6,-124 h12 l-3,9 l6,30 l-9,11 l-9,-11 l6,-30z" fill="#e5484d" ' + SK + '/>' +
+      '<path d="M-18,-130 L-32,-106 L-22,-100 L0,-72 M18,-130 L32,-106 L22,-100 L0,-72" fill="none" ' + SK + '/><circle cx="0" cy="-56" r="4" fill="#ffd84d" stroke="' + LINE + '" stroke-width="2"/><path d="M30,-88 l3,6 l7,1 l-5,5 l1,7 l-6,-3 l-6,3 l1,-7 l-5,-5 l7,-1z" fill="#ffd84d" stroke="' + LINE + '" stroke-width="2"/>',
+    prop: '',
+    hat: '<path d="M4,-272 C-8,-300 20,-312 34,-298 C20,-300 12,-290 16,-272Z" fill="#574a6e" ' + SK + '/>'
+  };
+  ANIME.mirai = {
+    human: true, smiley: true, hair: '#3f56a6', hairDark: '#283a78', eye: 'eyeMi', sleeve: '#fffdf8', cuff: '#2f86d6', prop: '',
+    behind: '<g ' + SK + ' fill="#3f56a6"><circle cx="-52" cy="-270" r="25"/><circle cx="52" cy="-270" r="25"/></g><g fill="none" stroke="#7f9be6" stroke-width="4" stroke-linecap="round"><path d="M-64,-280 q8,-10 19,-8 M41,-280 q8,-10 19,-8"/></g>',
+    back: 'M-82,-200 C-92,-292 92,-292 82,-200 C88,-168 88,-140 80,-114 C66,-120 58,-116 50,-110 L-50,-110 C-58,-116 -66,-120 -80,-114 C-88,-140 -88,-168 -82,-200Z',
+    bangs: 'M-78,-150 C-100,-298 100,-298 78,-150 C70,-166 66,-184 64,-206 C54,-199 44,-196 34,-196 L31,-206 L26,-195 C10,-192 -10,-192 -26,-195 L-31,-206 L-34,-196 C-44,-196 -54,-199 -64,-206 C-66,-184 -70,-166 -78,-150Z',
+    smile: 'M-10,-149 Q0,-137 10,-149', brows: 'M-43,-205 q11,-6 21,0 M43,-205 q-11,-6 -21,0',
+    legs: '<g ' + SK + '><path d="M-30,-3 C-32,-15 -4,-16 -3,-3Z M30,-3 C32,-15 4,-16 3,-3Z" fill="#2f86d6"/></g>',
+    body: '<path d="M-34,-128 C-44,-98 -50,-56 -56,-14 C-36,-7 36,-7 56,-14 C50,-56 44,-98 34,-128Z" fill="#fffdf8" ' + SK + '/><path d="M-54.5,-26 C-36,-19 36,-19 54.5,-26 L56,-14 C36,-7 -36,-7 -56,-14Z" fill="#2f86d6" ' + SK + '/>' +
+      '<path d="M-46,-76 C-28,-70 28,-70 46,-76 L49,-58 C28,-51 -28,-51 -49,-58Z" fill="#2f86d6" ' + SK + '/><path d="M-36,-128 L-40,-112 L-22,-92 L0,-86 L22,-92 L40,-112 L36,-128 L0,-104Z" fill="#2f86d6" ' + SK + '/><path d="M-32,-112 L-18,-98 L0,-92 L18,-98 L32,-112" fill="none" stroke="#fff" stroke-width="2.5"/>' +
+      '<path d="M-3,-97 C-26,-112 -28,-80 -3,-91 M3,-97 C26,-112 28,-80 3,-91 M-3,-92 l-9,18 M3,-92 l9,18" fill="#ffc83d" ' + SK + '/><circle cy="-94" r="6" fill="#ffc83d" ' + SK + '/>',
+    hat: '<g fill="#7f9be6" opacity=".85"><path d="M-22,-256 C-28,-238 -29,-216 -27,-201 L-19,-199 C-18,-218 -14,-240 -8,-258Z"/><path d="M20,-257 C22,-238 22,-216 20,-200 L28,-201 C32,-218 33,-238 32,-254Z"/></g>'
+  };
+  ANIME.momo = {
+    human: true, hair: '#ee6b93', hairDark: '#c93f6d', eye: 'eyeMo', sleeve: '#fffaf5', cuff: '#d3264f', prop: '',
+    behind: '<g ' + SK + '><path d="M-66,-262 C-128,-284 -146,-214 -128,-160 C-122,-138 -128,-122 -140,-108 C-112,-104 -92,-118 -90,-146 C-88,-178 -84,-206 -62,-226Z" fill="#ee6b93"/><path d="M-104,-240 C-122,-204 -112,-168 -110,-134" fill="none" stroke="#c93f6d"/><path d="M-84,-262 l26,-10 l10,26 l-26,12z" fill="#d3264f"/></g>',
+    back: 'M-80,-200 C-92,-292 92,-292 80,-200 C86,-172 84,-146 74,-126 C64,-134 56,-130 50,-122 L-50,-122 C-56,-130 -64,-134 -74,-126 C-84,-146 -86,-172 -80,-200Z',
+    bangs: 'M-76,-150 C-100,-298 100,-298 76,-150 C70,-172 68,-196 60,-214 C58,-204 52,-198 44,-194 C42,-206 36,-216 30,-222 C26,-206 16,-194 2,-186 C-2,-198 -8,-210 -16,-220 C-22,-206 -32,-198 -42,-194 C-44,-204 -48,-212 -54,-216 C-64,-198 -70,-172 -76,-150Z',
+    smile: 'M-8,-144 Q0,-152 8,-144', brows: 'M-46,-212 q12,-6 24,2 M46,-212 q-12,-6 -24,2',
+    legs: '<g ' + SK + '><path d="M-28,-44 h22 v34 h-22z M6,-44 h22 v34 h-22z" fill="#ffe3cf"/><path d="M-30,-22 h26 v12 h-26z M4,-22 h26 v12 h-26z" fill="#fff"/><path d="M-36,-3 C-38,-16 -4,-18 -3,-3Z M36,-3 C38,-16 4,-18 3,-3Z" fill="#d3264f"/></g>',
+    body: '<path d="M-36,-128 C-50,-98 -54,-68 -54,-36 C-36,-30 36,-30 54,-36 C54,-68 50,-98 36,-128Z" fill="#fffaf5" ' + SK + '/><path d="M-54,-46 C-36,-40 36,-40 54,-46 V-36 C36,-30 -36,-30 -54,-36Z" fill="#d3264f" ' + SK + '/>' +
+      '<path d="M-20,-74 h40 l5,24 h-50z" fill="#d3264f" ' + SK + '/><path d="M-34,-128 C-26,-108 26,-108 34,-128 C20,-120 -20,-120 -34,-128Z" fill="#f1e4dc" ' + SK + '/><path d="M-10,-112 v26 M10,-112 v26" stroke="#d3264f" stroke-width="6" stroke-linecap="round"/>',
+    hat: '<g fill="#ffb3c8"><path d="M-42,-250 C-50,-236 -50,-222 -44,-206 C-38,-220 -34,-234 -30,-254Z"/><path d="M4,-258 C-2,-238 -2,-214 2,-196 C10,-212 16,-234 18,-257Z"/><path d="M46,-248 C50,-234 50,-220 46,-205 C40,-218 36,-232 34,-252Z"/></g>'
+  };
+  var animeSvg = $('stageAnime'), animeFig = null;
+  function buildAnime() {
+    animeSvg.innerHTML = animeDefs() + '<g>' + animeFigure(ANIME[who(0)], 0) + '</g><g>' + animeFigure(ANIME[who(1)], 1) + '</g><g data-p="pow" style="display:none"><path d="M0,-44 L10,-16 L38,-26 L20,-2 L44,14 L14,14 L12,42 L-6,18 L-30,34 L-20,8 L-46,0 L-20,-10 L-30,-34 L-6,-20Z" fill="#ffe14d" stroke="#e5484d" stroke-width="5" stroke-linejoin="round"/></g>';
+    animeFig = [0, 1].map(function (i) {
+      var g = animeSvg.children[i + 1], f = { g: g, p: {}, f: {} };
+      [].forEach.call(g.querySelectorAll('[data-p]'), function (n) { f.p[n.getAttribute('data-p')] = n; });
+      [].forEach.call(g.querySelectorAll('[data-f]'), function (n) { f.f[n.getAttribute('data-f')] = n; });
+      return f;
+    });
+    animeFig.pow = animeSvg.querySelector('[data-p="pow"]');
+  }
+  // The stage covers the timer row. Lengths below are in figure units; K turns them into pixels.
+  var K = 1, VW = 800, VH = 320, SIDE = 200, DPR = 1;
+  function spotX(i) { return i ? VW - SIDE / 2 : SIDE / 2; }
+  function dashAt(tt) { var d = tt < 1100 ? 0 : tt < 1500 ? (tt - 1100) / 400 : tt < 2500 ? 1 : Math.max(0, 1 - (tt - 2500) / 400); return d * (2 - d); }
+  function layoutStage() {
+    var w = $('timerRow').clientWidth, h = $('timerRow').clientHeight; if (!w || !h) return;
+    var side = (w - document.querySelector('.ring-wrap').clientWidth) / 2;
+    K = Math.max(0.2, Math.min(side / 200, h / 322)); VW = w / K; VH = h / K; SIDE = side / K; DPR = window.devicePixelRatio || 1;
+    animeSvg.setAttribute('viewBox', '0 0 ' + VW.toFixed(1) + ' ' + VH.toFixed(1));
+    stageCv.width = Math.round(w * DPR); stageCv.height = Math.round(h * DPR); stageLast = 0; stageKick();
+  }
+  function drawVoxel(now) {
+    var tt = tsu ? now - tsu.t0 : -1, hit = tsu ? 1 - tsu.lines[0] : 1, d = tsu && !charsReduce ? dashAt(tt) * Math.max(0, VW - SIDE - 170) : 0;
+    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, stageCv.width, stageCv.height); sctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+    [1 - hit, hit].forEach(function (i) { drawChar(VOXEL[who(i)], spotX(i) + (i === hit ? (i ? -d : d) : 0), VH - 34, pose(i, now)); });
+  }
+  function drawAnime(i, now) {
+    if (!animeFig) buildAnime();
+    var F = animeFig[i], dir = i ? -1 : 1, s = now / 1000, live = !charsReduce;
+    var tt = tsu ? now - tsu.t0 : -1, hitter = tsu && i !== tsu.lines[0], struck = tsu && !hitter && tt > 1700 && tt < 3900;
+    var work = running && mode === 'focus', rest = running && mode !== 'focus';
+    var x = spotX(i), y = VH - 11, lean = 0, nod = 0, sq = live ? Math.sin(s * 2.4 + i * 1.7) * 0.012 : 0;
+    var arm = { L: 8, R: -8 }, chop = 0, near = i ? 'L' : 'R';
+    if (live) {
+      nod = work ? Math.sin(s * 2.2 + i * 1.3) * 3 : Math.sin(s * 1.1 + i * 2) * 2.5;
+      if (rest) { y -= Math.abs(Math.sin(s * 3.2 + i)) * 16; arm.L = 60 + Math.sin(s * 6.4) * 12; arm.R = -arm.L; }
+      if (work && who(i) === 'hiroshi') arm[i ? 'R' : 'L'] = (i ? -1 : 1) * (22 + Math.sin(s * 7) * 7);   // Hiroshi is sketching
+    }
+    if (tsu) {
+      if (rest) arm = { L: 8, R: -8 };
+      if (!hitter && tt < 1300) { arm.L = 38; arm.R = -38; if (live) y -= Math.abs(Math.sin(tt / 1300 * Math.PI * 2)) * 12; }
+      if (hitter && tt > 1100) {
+        chop = live ? (tt < 1300 ? 0 : chopAngle(tt - 1300) * 57.3) : (tt < 3900 ? 70 : 0);
+        if (live) { var d = dashAt(tt); x += dir * Math.max(0, VW - SIDE - 205) * d; lean = dir * 6 * d; if (tt < 1500 || tt > 2500) y -= Math.abs(Math.sin(tt / 60)) * 9 * (d > 0 ? 1 : 0); }
+        arm[near] = (i ? 1 : -1) * Math.max(8, chop);
+      }
+      if (struck && live) { var k = Math.max(0, 1 - (tt - 1750) / 700); lean = -dir * 9 * k; x += Math.sin(tt / 22) * 5 * k; sq = -0.1 * k; }
+    }
+    F.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
+    F.p.root.setAttribute('transform', 'rotate(' + lean.toFixed(2) + ') scale(' + (1 - sq).toFixed(3) + ',' + (1 + sq).toFixed(3) + ')');
+    F.p.head.setAttribute('transform', 'rotate(' + nod.toFixed(2) + ',0,-128)'); F.p.hairB.setAttribute('transform', 'rotate(' + nod.toFixed(2) + ',0,-128)');
+    F.p.armL.setAttribute('transform', 'rotate(' + arm.L.toFixed(1) + ',-36,-114)'); F.p.armR.setAttribute('transform', 'rotate(' + arm.R.toFixed(1) + ',36,-114)');
+    F.p.fan.style.display = hitter && tt > 1100 && tt < (live ? 2920 : 3900) ? '' : 'none';
+    var mad = hitter && tt > 1100 && tt < 4300, talk = tsu && !hitter && tt < 1300;
+    var shut = ANIME[who(i)].smiley && !tsu;
+    var blink = live && !tsu && (s + i * 1.9) % 4.2 < 0.14;
+    var on = { open: !struck && !rest && !blink && !shut || mad, happy: !struck && !mad && (rest || blink || shut), squeeze: struck, smile: !talk && !mad && !struck, talk: talk, shout: mad, wavy: struck, calm: !mad, angry: mad, vein: mad, tear: struck };
+    if (tsu && on.happy) { on.happy = false; on.open = true; }
+    Object.keys(F.f).forEach(function (n) { var v = on[n] ? '' : 'none'; if (F.f[n].style.display !== v) F.f[n].style.display = v; });
+    if (i) {
+      var pw = tsu && tt > 1720 && tt < 2250, v = tsu ? tsu.lines[0] : 0;
+      animeFig.pow.style.display = pw ? '' : 'none';
+      if (pw) animeFig.pow.setAttribute('transform', 'translate(' + (spotX(v) + (v ? -78 : 78)) + ',' + (VH - 222) + ') scale(' + (live ? Math.min(1, (tt - 1700) / 90) : 1).toFixed(2) + ')');
+      var top = tsu ? animeFig[1 - v].g : animeFig[1].g; if (animeFig.pow.previousSibling !== top) animeSvg.insertBefore(top, animeFig.pow);
+    }
+  }
+
   var stageIdle = 0, stageRaf = 0, stageLast = 0;
   function stageFrame(now) {
     stageRaf = 0;
-    if (!cfg.chars || document.hidden || !sctx || !sctx.beginPath) return;
-    var busy = !!tsu || (!charsReduce && typeof running !== 'undefined' && running);
+    if (!cfg.chars || document.hidden || (!isAnime() && (!sctx || !sctx.beginPath))) return;
+    var busy = !!tsu || (!charsReduce && (running || isAnime()));
     if (now - stageLast >= (tsu ? 33 : 66)) {
-      stageLast = now; sctx.clearRect(0, 0, stageCv.width, stageCv.height);
-      drawChar(HIROSHI, 250, 362, pose(0, now)); drawChar(HIPPIE, 630, 362, pose(1, now));
+      stageLast = now;
+      if (isAnime()) { drawAnime(0, now); drawAnime(1, now); }
+      else drawVoxel(now);
       if (tsu) {
         var tt = now - tsu.t0, f = tsu.lines[0], sec = 1 - f;
         bubbles[f].textContent = tt < 1300 ? tsu.lines[1] : ''; bubbles[sec].textContent = tt > 1200 && tt < 4300 ? tsu.lines[2] : '';
@@ -1163,11 +1377,19 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     stageRaf = requestAnimationFrame(stageFrame);
     if (!busy && !tsu) { cancelAnimationFrame(stageRaf); stageRaf = 0; clearTimeout(stageIdle); stageIdle = setTimeout(stageKick, 1000); }
   }
+  function isAnime() { return cfg.charStyle !== 'voxel'; }
   function stageKick() { if (!stageRaf && cfg.chars) stageRaf = requestAnimationFrame(stageFrame); }
-  function renderStageVisible() { $('stage').hidden = cfg.chars === false; if (cfg.chars !== false) stageKick(); }
+  function renderStageVisible() { $('stage').hidden = cfg.chars === false; $('stage').classList.toggle('anime', isAnime()); $('timerRow').classList.toggle('with-chars', cfg.chars !== false); layoutStage(); if (cfg.chars !== false) stageKick(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) stageKick(); });
   $('cfgChars').addEventListener('change', function () { cfg.chars = this.checked; save('flowtide.cfg', cfg); renderStageVisible(); });
-  $('tsuPreview').addEventListener('click', function () { startTsukkomi('site', 'youtube.com'); });
+  function pickChar(side, other, v) { // picking the character on the other side swaps the two
+    if (cfg[other] === v) cfg[other] = cfg[side];
+    cfg[side] = v; save('flowtide.cfg', cfg); $('cfgCharL').value = cfg.charL; $('cfgCharR').value = cfg.charR; tsu = null; bubbles[0].hidden = bubbles[1].hidden = true; animeFig = null; renderStageVisible();
+  }
+  $('cfgCharL').addEventListener('change', function () { pickChar('charL', 'charR', this.value); });
+  $('cfgCharR').addEventListener('change', function () { pickChar('charR', 'charL', this.value); });
+  $('cfgCharStyle').addEventListener('change', function () { cfg.charStyle = this.value; save('flowtide.cfg', cfg); renderStageVisible(); });
+  $('tsuPreview').addEventListener('click', function () { $('timerRow').scrollIntoView({ block: 'center' }); startTsukkomi('site', 'youtube.com'); });
   // Mac app: the helper reports blocked apps and sites that were just opened.
   var lastEv = null;
   function pollEvents() {
@@ -1179,6 +1401,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     }).catch(function () {});
   }
   setInterval(pollEvents, 1500);
+  if (window.ResizeObserver) new ResizeObserver(layoutStage).observe($('timerRow')); else window.addEventListener('resize', layoutStage);
   renderStageVisible();
 
   // Daily login bonus: a seven-day stamp card. Missing a day starts the card again from day 1.
