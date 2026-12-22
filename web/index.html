@@ -979,6 +979,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       label.appendChild(cb); label.appendChild(span); box.appendChild(label);
     });
   }
+  var blockIssue = '';
   function syncBlock(force) {
     if (!helper) return;
     var active = blockActive();
@@ -988,7 +989,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     lastSent = body; lastSentAt = now;
     fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-      .then(function (j) { updateBlockStatus(); if (j && j.issue) $('siteStatus').textContent = j.issue; })
+      .then(function (j) { updateBlockStatus(); var is = (j && j.issue) || ''; if (is !== blockIssue) { blockIssue = is; $('siteStatus').textContent = is; } })
       .catch(function () { $('blockStatus').textContent = 'Lost contact with the blocker. Reopen Flowtide Timer.'; });
   }
   $('cfgBlock').addEventListener('change', function () { cfg.block = this.checked; save('flowtide.cfg', cfg); syncBlock(true); updateBlockStatus(); });

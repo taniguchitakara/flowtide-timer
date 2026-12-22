@@ -279,6 +279,10 @@ def loop():
             site_issue["text"] = ""
             continue
         running = running_apps()
+        if not running:   # macOS refused: without this permission nothing can be blocked
+            site_issue["text"] = "Allow Flowtide Timer to control System Events in System Settings > Privacy & Security > Automation."
+            continue
+        site_issue["text"] = ""
         if sites:
             block_sites(sites, running)
         for name in blocked:
@@ -327,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
                     "<p>This site is blocked by Flowtide Timer. Pause or finish the session to open it.</p></div>")
             return self._send(200, page.encode(), "text/html; charset=utf-8")
         if self.path == "/api/ping":
-            return self._send(200, {"ok": True, "helper": "flowtide", "v": 7, "host": HOST_APP})
+            return self._send(200, {"ok": True, "helper": "flowtide", "v": 8, "host": HOST_APP})
         if self.path.split("?")[0] == "/api/events":
             try:
                 after = int(self.path.split("after=")[1].split("&")[0]) if "after=" in self.path else 0
