@@ -165,6 +165,9 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .settings-block { display: flex; flex-direction: column; gap: 14px; }
 .settings-block[hidden] { display: none; }
 .field select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
+.settings .controls { flex-wrap: wrap; }
+.check input { flex: none; }
+.head-actions .icon-btn { white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { font: inherit; font-size: 13px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
 .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -227,6 +230,9 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   <p class="hint" id="statsSource" style="margin:-4px 2px 0">Totals from this browser.</p>
 
   <section class="card settings" id="settings" aria-label="Settings">
+    <label class="field" for="cfgLang">Language
+      <select id="cfgLang"><option value="auto">Same as system</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="de" lang="de">Deutsch</option></select>
+    </label>
     <h2>Durations (minutes)</h2>
     <div class="grid2">
       <label class="field" for="cfgFocus">Focus<input type="number" id="cfgFocus" min="1" max="180"></label>
@@ -278,7 +284,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     <h2>Desktop app</h2>
     <button class="btn" id="installBtn" type="button" hidden>Install as desktop app</button>
     <p class="hint" id="installHint">In the installed app, the menu bar shows the countdown and a notification appears when a session ends.</p>
-    <p class="hint">Space starts or pauses. R resets. S skips. Settings and stats are saved in this browser only.</p>
+    <p class="hint" id="keysHint">Space starts or pauses. R resets. S skips. Settings and stats are saved in this browser only.</p>
   </section>
 </main>
 
@@ -313,7 +319,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 <script>
 (function () {
   var C = 2 * Math.PI * 110;
-  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, chars: true, notion: true, block: false, blockMode: 'hide' };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, chars: true, notion: true, block: false, blockMode: 'hide', lang: 'auto' };
   var NOTION_DS = '4244ed59-96a5-81e6-868d-000bdd32338e'; // "Focus Sessions" database
   var cfg = Object.assign({}, DEFAULTS);
   var stats = { days: {} }; // { 'YYYY-MM-DD': {n:int, min:int} }
@@ -356,6 +362,149 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 
   var mode = 'focus', running = false, endAt = 0, remaining = cfg.focus * 60000, cycle = 0, tick = null;
   var workedMs = 0, lastTick = Date.now(); // real focus time, excluding pauses
+  // ---- Languages. English is the source text; {0}, {1} are filled-in values. Add a language by adding a column.
+  var LANGS = ['en', 'ja', 'de'];
+  var WORDS = [
+    ['Language', '言語', 'Sprache'],
+    ['Same as system', 'システムに合わせる', 'Wie das System'],
+    ['Stats', '統計', 'Statistik'], ['Settings', '設定', 'Einstellungen'], ['Daily login bonus', 'デイリーログインボーナス', 'Täglicher Login-Bonus'],
+    ['Timer', 'タイマー', 'Timer'], ['Session type', 'セッションの種類', 'Art der Sitzung'],
+    ['Focus', '集中', 'Fokus'], ['Short break', '短い休憩', 'Kurze Pause'], ['Long break', '長い休憩', 'Lange Pause'],
+    ['What are you focusing on?', '何に集中しますか？', 'Woran arbeitest du?'], ['Current task', '現在のタスク', 'Aktuelle Aufgabe'],
+    ['Reset', 'リセット', 'Reset'], ['Start', '開始', 'Start'], ['Pause', '一時停止', 'Pause'], ['Resume', '再開', 'Fortsetzen'], ['Skip', 'スキップ', 'Weiter'],
+    ['Reset (R)', 'リセット (R)', 'Reset (R)'], ['Start or pause (Space)', '開始／一時停止 (スペース)', 'Start oder Pause (Leertaste)'], ['Skip (S)', 'スキップ (S)', 'Überspringen (S)'],
+    ['Hiroshi and Hippie', 'ヒロシとヒッピー', 'Hiroshi und Hippie'],
+    ['Today', '今日', 'Heute'], ['Sessions today', '今日のセッション', 'Sitzungen heute'], ['Focus minutes', '集中した分数', 'Fokus-Minuten'], ['Day streak', '連続日数', 'Tage in Folge'],
+    ['Totals from this browser.', 'このブラウザの記録です。', 'Summen aus diesem Browser.'],
+    ['Totals from your Focus Sessions database in Notion (latest 500 entries).', 'NotionのFocus Sessionsデータベースの記録です（最新500件）。', 'Summen aus deiner Notion-Datenbank „Focus Sessions“ (letzte 500 Einträge).'],
+    ['Showing totals from this app.', 'このアプリの記録を表示しています。', 'Es werden die Summen aus dieser App angezeigt.'],
+    ['Showing totals from this browser.', 'このブラウザの記録を表示しています。', 'Es werden die Summen aus diesem Browser angezeigt.'],
+    ['Could not read Notion ({0}).', 'Notionを読み込めませんでした（{0}）。', 'Notion konnte nicht gelesen werden ({0}).'],
+    ['Durations (minutes)', '時間（分）', 'Dauer (Minuten)'], ['Long break every', '長い休憩までの回数', 'Lange Pause nach jeweils'],
+    ['Show Hiroshi and Hippie (they give a ツッコミ when you open a blocked app or site)', 'ヒロシとヒッピーを表示（ブロック中のアプリやサイトを開くとツッコミます）', 'Hiroshi und Hippie anzeigen (mit ツッコミ-Kommentar, wenn du eine blockierte App oder Website öffnest)'],
+    ['Preview ツッコミ', 'ツッコミを試す', 'ツッコミ ansehen'],
+    ['Bring the app to the front when a session ends', 'セッション終了時にアプリを最前面に出す', 'App am Ende einer Sitzung in den Vordergrund holen'],
+    ['Show the daily login bonus when I open the app', 'アプリを開いたときにログインボーナスを表示', 'Täglichen Login-Bonus beim Öffnen anzeigen'],
+    ['Start the break automatically after focus', '集中のあと自動で休憩を始める', 'Pause nach dem Fokus automatisch starten'],
+    ['Start the next focus session automatically after a break', '休憩のあと自動で次の集中を始める', 'Nächste Fokus-Sitzung nach der Pause automatisch starten'],
+    ['Play a chime when a session ends', 'セッション終了時に音を鳴らす', 'Am Ende einer Sitzung einen Ton abspielen'], ['Test chime', '音を試す', 'Ton testen'],
+    ['Log completed focus sessions to Notion', '集中セッションをNotionに記録', 'Fokus-Sitzungen in Notion protokollieren'], ['Off.', 'オフ', 'Aus.'],
+    ['Notion key for this app', 'このアプリ用のNotionキー', 'Notion-Schlüssel für diese App'], ['Paste your integration secret', 'インテグレーションのシークレットを貼り付け', 'Integration-Secret einfügen'],
+    ['Saved. Paste a new key to replace it.', '保存済み。変更するには新しいキーを貼り付けてください。', 'Gespeichert. Zum Ersetzen neuen Schlüssel einfügen.'], ['Save key', 'キーを保存', 'Schlüssel speichern'],
+    ['1. Create an integration at', '1. 次のページでインテグレーションを作成し、シークレットをコピーします：', '1. Erstelle eine Integration unter'],
+    ['and copy its secret. 2. In Notion, open the Focus Sessions database, choose ••• → Connections, and add your integration. 3. Paste the secret here. It is stored only on this Mac and never shown again.', '2. NotionでFocus Sessionsデータベースを開き、•••→「接続」からインテグレーションを追加します。3. シークレットをここに貼り付けます。このMacにのみ保存され、再表示されません。', 'und kopiere das Secret. 2. Öffne in Notion die Datenbank „Focus Sessions“, wähle ••• → Verbindungen und füge deine Integration hinzu. 3. Füge das Secret hier ein. Es wird nur auf diesem Mac gespeichert und nicht wieder angezeigt.'],
+    ['Retry failed logs', '失敗した記録を再送', 'Fehlgeschlagene erneut senden'], ['Check connection', '接続を確認', 'Verbindung prüfen'], ['Open Focus Sessions', 'Focus Sessionsを開く', 'Focus Sessions öffnen'],
+    ['Notion logging works when this page is open in Claude or in the Mac app.', 'Notionへの記録は、Claude内またはMacアプリで開いているときに使えます。', 'Das Notion-Protokoll funktioniert in Claude oder in der Mac-App.'],
+    ['{0} session(s) waiting.', '{0}件のセッションが送信待ちです。', '{0} Sitzung(en) warten.'],
+    ['Add your Notion key below to log them.', '記録するには下にNotionキーを追加してください。', 'Füge unten deinen Notion-Schlüssel hinzu, um sie zu protokollieren.'],
+    ['Add your Notion key below to log sessions from this app.', 'このアプリから記録するには、下にNotionキーを追加してください。', 'Füge unten deinen Notion-Schlüssel hinzu, um Sitzungen aus dieser App zu protokollieren.'],
+    ['{0} session(s) waiting to be logged.', '{0}件のセッションが記録待ちです。', '{0} Sitzung(en) warten auf das Protokollieren.'],
+    ['On. Each completed focus session is added to Focus Sessions.', 'オン。完了した集中セッションはFocus Sessionsに追加されます。', 'Ein. Jede abgeschlossene Fokus-Sitzung wird zu Focus Sessions hinzugefügt.'],
+    ['Logging to Notion…', 'Notionに記録しています…', 'Wird in Notion protokolliert …'], ['Logged to Notion at {0}.', '{0}にNotionへ記録しました。', 'Um {0} in Notion protokolliert.'],
+    ['Trying again automatically.', '自動で再試行します。', 'Es wird automatisch erneut versucht.'], ['Checking the connection…', '接続を確認しています…', 'Verbindung wird geprüft …'],
+    ['Connected to Notion.', 'Notionに接続しています。', 'Mit Notion verbunden.'], ['Everything is logged.', 'すべて記録済みです。', 'Alles ist protokolliert.'],
+    ['Could not reach the timer helper. Reopen Flowtide Timer.', 'タイマーの補助プログラムに接続できません。Flowtide Timerを開き直してください。', 'Das Hilfsprogramm ist nicht erreichbar. Öffne Flowtide Timer erneut.'],
+    ['Paste your Notion key first.', '先にNotionキーを貼り付けてください。', 'Füge zuerst deinen Notion-Schlüssel ein.'],
+    ['Notion access was not allowed for this page. Allow it in Claude, then press Retry.', 'このページのNotionアクセスが許可されていません。Claudeで許可してから再送を押してください。', 'Der Notion-Zugriff wurde für diese Seite nicht erlaubt. Erlaube ihn in Claude und sende dann erneut.'],
+    ['Notion is not connected. Add it in Claude Settings → Connectors, then press Retry.', 'Notionが接続されていません。Claudeの設定→コネクタで追加してから再送を押してください。', 'Notion ist nicht verbunden. Füge es in Claude unter Einstellungen → Konnektoren hinzu und sende dann erneut.'],
+    ['Notion needs to be reconnected in Claude Settings → Connectors, then press Retry.', 'Claudeの設定→コネクタでNotionを再接続してから再送を押してください。', 'Verbinde Notion in Claude unter Einstellungen → Konnektoren neu und sende dann erneut.'],
+    ['Choose which Notion connection to use in Claude, then press Retry.', 'Claudeで使用するNotion接続を選んでから再送を押してください。', 'Wähle in Claude die gewünschte Notion-Verbindung und sende dann erneut.'],
+    ['Notion refused the entry. Check that the Focus Sessions database still exists.', 'Notionが記録を拒否しました。Focus Sessionsデータベースがあるか確認してください。', 'Notion hat den Eintrag abgelehnt. Prüfe, ob die Datenbank „Focus Sessions“ noch existiert.'],
+    ['Notion did not accept the key. Check it and save it again.', 'Notionがキーを受け付けませんでした。確認してもう一度保存してください。', 'Notion hat den Schlüssel nicht akzeptiert. Prüfe ihn und speichere ihn erneut.'],
+    ['Share the Focus Sessions database with your integration in Notion (••• → Connections), then press Retry.', 'NotionでFocus Sessionsデータベースにインテグレーションを追加（•••→「接続」）してから再送を押してください。', 'Gib die Datenbank „Focus Sessions“ in Notion für deine Integration frei (••• → Verbindungen) und sende dann erneut.'],
+    ['Could not reach Notion. Check your connection, then press Retry.', 'Notionに接続できません。ネットワークを確認してから再送を押してください。', 'Notion ist nicht erreichbar. Prüfe deine Internetverbindung und sende dann erneut.'],
+    ['Could not reach Notion. The entry is kept here; press Retry to send it again.', 'Notionに接続できません。記録はここに保存されています。再送を押すと送り直します。', 'Notion ist nicht erreichbar. Der Eintrag bleibt hier gespeichert und kann erneut gesendet werden.'],
+    ['Blocking while focusing', '集中中のブロック', 'Blockieren während des Fokus'], ['Block the selected apps and sites during focus sessions', '集中中に選んだアプリとサイトをブロック', 'Ausgewählte Apps und Websites während des Fokus blockieren'],
+    ['When a blocked app is open', 'ブロック中のアプリが開いたら', 'Wenn eine blockierte App offen ist'], ['Hide it', '隠す', 'Ausblenden'], ['Quit it', '終了する', 'Beenden'],
+    ['Block websites while focusing', '集中中にブロックするサイト', 'Websites während des Fokus blockieren'], ['Common sites', 'よく使うサイト', 'Häufige Websites'], ['News', 'ニュース', 'Nachrichten'],
+    ['Add a site, e.g. youtube.com', 'サイトを追加（例：youtube.com）', 'Website hinzufügen, z. B. youtube.com'], ['Site to block', 'ブロックするサイト', 'Zu blockierende Website'], ['Add', '追加', 'Hinzufügen'],
+    ['Blocked sites', 'ブロック中のサイト', 'Blockierte Websites'], ['Remove {0}', '{0}を削除', '{0} entfernen'], ['Enter a site like youtube.com.', 'youtube.comのようなサイトを入力してください。', 'Gib eine Website wie youtube.com ein.'],
+    ['Works in Chrome, Safari, Brave, Edge and Arc. The first time, macOS asks whether Flowtide Timer may control your browser: choose OK. A blocked site is replaced by a note in the tab that is in front.', 'Chrome、Safari、Brave、Edge、Arcで使えます。初回はmacOSがブラウザの操作許可を求めるので、OKを選んでください。前面のタブがブロック中のサイトなら、お知らせページに置き換わります。', 'Funktioniert in Chrome, Safari, Brave, Edge und Arc. Beim ersten Mal fragt macOS, ob Flowtide Timer deinen Browser steuern darf: Wähle OK. Eine blockierte Website im vorderen Tab wird durch einen Hinweis ersetzt.'],
+    ['Allow Flowtide Timer to control {0} in System Settings > Privacy & Security > Automation.', 'システム設定＞プライバシーとセキュリティ＞オートメーションで、Flowtide Timerに{0}の操作を許可してください。', 'Erlaube Flowtide Timer unter Systemeinstellungen > Datenschutz & Sicherheit > Automation, {0} zu steuern.'],
+    ['Block apps while focusing', '集中中にブロックするアプリ', 'Apps während des Fokus blockieren'], ['Search apps', 'アプリを検索', 'Apps suchen'], ['Apps to block', 'ブロックするアプリ', 'Zu blockierende Apps'],
+    [' (shows this timer)', '（このタイマーを表示中）', ' (zeigt diesen Timer)'], [' · open now', ' · 起動中', ' · gerade offen'],
+    ['Select apps or sites to block.', 'ブロックするアプリやサイトを選んでください。', 'Wähle Apps oder Websites zum Blockieren.'], ['Blocking {0} item now.', '{0}件をブロック中です。', '{0} Eintrag wird gerade blockiert.'], ['Blocking {0} items now.', '{0}件をブロック中です。', '{0} Einträge werden gerade blockiert.'],
+    ['{0} item will be blocked during focus sessions.', '集中中に{0}件をブロックします。', '{0} Eintrag wird während des Fokus blockiert.'], ['{0} items will be blocked during focus sessions.', '集中中に{0}件をブロックします。', '{0} Einträge werden während des Fokus blockiert.'], ['Blocking is off.', 'ブロックはオフです。', 'Blockieren ist aus.'],
+    ['Lost contact with the blocker. Reopen Flowtide Timer.', 'ブロック機能との接続が切れました。Flowtide Timerを開き直してください。', 'Keine Verbindung zum Blocker. Öffne Flowtide Timer erneut.'],
+    ['Blocking runs only while a focus session is counting down. Pausing, breaks and closing the app switch it off. Quitting an app may ask you to save first.', 'ブロックは集中のカウントダウン中だけ働きます。一時停止、休憩、アプリの終了で解除されます。アプリを終了させる場合、先に保存を求められることがあります。', 'Blockiert wird nur, während eine Fokus-Sitzung läuft. Pausieren, Pausen und das Schließen der App schalten es aus. Beim Beenden einer App wirst du eventuell zuerst zum Speichern aufgefordert.'],
+    ['Desktop app', 'デスクトップアプリ', 'Desktop-App'], ['Install as desktop app', 'デスクトップアプリとしてインストール', 'Als Desktop-App installieren'],
+    ['In the installed app, the menu bar shows the countdown and a notification appears when a session ends.', 'インストールしたアプリでは、メニューバーに残り時間が表示され、セッション終了時に通知が届きます。', 'In der installierten App zeigt die Menüleiste den Countdown, und am Ende einer Sitzung erscheint eine Mitteilung.'],
+    ['Space starts or pauses. R resets. S skips. Settings and stats are saved in this browser only.', 'スペースで開始／一時停止、Rでリセット、Sでスキップ。設定と統計はこのブラウザにのみ保存されます。', 'Leertaste: Start oder Pause. R: zurücksetzen. S: überspringen. Einstellungen und Statistik werden nur in diesem Browser gespeichert.'],
+    ['Space starts or pauses. R resets. S skips. Settings and stats are saved on this Mac.', 'スペースで開始／一時停止、Rでリセット、Sでスキップ。設定と統計はこのMacに保存されます。', 'Leertaste: Start oder Pause. R: zurücksetzen. S: überspringen. Einstellungen und Statistik werden auf diesem Mac gespeichert.'],
+    ['Installing. Look for Flowtide Timer in your Applications folder when it finishes.', 'インストール中です。完了したらアプリケーションフォルダのFlowtide Timerを開いてください。', 'Wird installiert. Danach findest du Flowtide Timer im Programme-Ordner.'], ['Install cancelled.', 'インストールをキャンセルしました。', 'Installation abgebrochen.'],
+    ['Install is not available here. Open this page in the Claude desktop app.', 'ここではインストールできません。Claudeデスクトップアプリでこのページを開いてください。', 'Hier ist keine Installation möglich. Öffne diese Seite in der Claude-Desktop-App.'],
+    ['Flow points', 'フローポイント', 'Flow-Punkte'], ["Claim today's bonus", '今日のボーナスを受け取る', 'Heutigen Bonus abholen'], ['Close', '閉じる', 'Schließen'], ['Nice!', 'やった！', 'Super!'], ['Day {0}', '{0}日目', 'Tag {0}'],
+    ["Today's bonus is claimed.", '今日のボーナスは受け取り済みです。', 'Der heutige Bonus ist abgeholt.'], ['Day {0} of 7, streak {1} day.', '7日中{0}日目、連続{1}日。', 'Tag {0} von 7, {1} Tag in Folge.'], ['Day {0} of 7, streak {1} days.', '7日中{0}日目、連続{1}日。', 'Tag {0} von 7, {1} Tage in Folge.'],
+    ['Streak: {0} days.', '連続{0}日！', '{0} Tage in Folge.'], ['Welcome back.', 'おかえりなさい。', 'Willkommen zurück.'], ['Claim day {0} of 7.', '7日中{0}日目のボーナスを受け取りましょう。', 'Hol dir Tag {0} von 7.'],
+    ['Seven days in a row! The card starts again tomorrow.', '7日連続達成！明日からまた1日目です。', 'Sieben Tage in Folge! Morgen beginnt die Karte von vorn.'], ['+{0} points.', '+{0}ポイント。', '+{0} Punkte.'], ['Come back tomorrow for day {0}.', '明日は{0}日目です。', 'Komm morgen für Tag {0} wieder.'],
+    ['Focus time', '集中時間', 'Fokuszeit'], ['Range', '期間', 'Zeitraum'], ['7 days', '7日間', '7 Tage'], ['30 days', '30日間', '30 Tage'], ['Last 7 days', '過去7日間', 'Letzte 7 Tage'], ['Last 30 days', '過去30日間', 'Letzte 30 Tage'], ['Best day', '最高の日', 'Bester Tag'],
+    ['Bars show minutes of focus per day. Today is the darkest bar.', '1日ごとの集中時間です。今日の棒が一番濃い色です。', 'Die Balken zeigen die Fokuszeit pro Tag. Heute ist der dunkelste Balken.'], ['Nothing recorded yet. Finish a focus session and your first bar appears here.', 'まだ記録がありません。集中セッションを終えると、ここに最初の棒が表示されます。', 'Noch nichts aufgezeichnet. Nach deiner ersten Fokus-Sitzung erscheint hier ein Balken.'],
+    ['Bar chart of focus minutes per day for the last {0} days.', '過去{0}日間の1日ごとの集中時間の棒グラフ。', 'Balkendiagramm der Fokuszeit pro Tag für die letzten {0} Tage.'], ['Total {0}.', '合計{0}。', 'Insgesamt {0}.'], ['No data yet.', 'まだデータがありません。', 'Noch keine Daten.'],
+    ['View as table', '表で見る', 'Als Tabelle anzeigen'], ['Day', '日', 'Tag'], ['no focus time', '集中なし', 'keine Fokuszeit'],
+    ['Ready', '準備完了', 'Bereit'], ['{0} running', '{0}（実行中）', '{0} läuft'], ['{0} paused', '{0}（停止中）', '{0} pausiert'], ['Show Flowtide', 'Flowtideを表示', 'Flowtide anzeigen'],
+    ['Focus session finished. Time for a break.', '集中セッションが終わりました。休憩しましょう。', 'Fokus-Sitzung beendet. Zeit für eine Pause.'], ['Break over. Ready to focus?', '休憩終了。集中を始めますか？', 'Pause vorbei. Bereit für den Fokus?']
+  ];
+  var wordMap = {}, wordPatterns = [];
+  WORDS.forEach(function (w) {
+    if (w[0].indexOf('{0}') < 0) { wordMap[w[0]] = w; return; }
+    wordPatterns.push([new RegExp('^' + w[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\d\}/g, '(.+?)') + '$'), w]);
+  });
+  function langIndex() {
+    var l = cfg.lang && cfg.lang !== 'auto' ? cfg.lang : String(navigator.language || 'en').slice(0, 2).toLowerCase();
+    return Math.max(0, LANGS.indexOf(l));
+  }
+  function locale() { return cfg.lang && cfg.lang !== 'auto' ? cfg.lang : undefined; }
+  function translateOne(s, li) {
+    if (Object.prototype.hasOwnProperty.call(wordMap, s)) return wordMap[s][li];
+    for (var i = 0; i < wordPatterns.length; i++) {
+      var m = wordPatterns[i][0].exec(s);
+      if (m) return wordPatterns[i][1][li].replace(/\{(\d)\}/g, function (_, n) { return m[+n + 1]; });
+    }
+    return null;
+  }
+  // Translates a whole text, or sentence by sentence when several messages were joined.
+  function tx(text) {
+    var li = langIndex(); if (!li) return text;
+    var hit = translateOne(text, li); if (hit !== null) return hit;
+    var core = text.replace(/\s+/g, ' ').trim(); if (!core) return text;
+    var lead = /^\s/.test(text) ? ' ' : '', tail = /\s$/.test(text) ? ' ' : '';
+    hit = translateOne(core, li); if (hit !== null) return lead + hit + tail;
+    var parts = core.split(/([.!?]) (?=[A-Z0-9+])/), out = [], i, any = false;
+    if (parts.length < 3) return text;
+    for (i = 0; i < parts.length; i += 2) out.push(parts[i] + (parts[i + 1] || ''));
+    // Join as many neighbouring sentences as one entry covers.
+    var res = [], a = 0, b, got;
+    while (a < out.length) {
+      got = null;
+      for (b = out.length; b > a; b--) { got = translateOne(out.slice(a, b).join(' '), li); if (got !== null) break; }
+      if (got === null) { res.push(out[a]); a++; } else { res.push(got); any = true; a = b; }
+    }
+    return any ? lead + res.join(' ') + tail : text;
+  }
+  var textSeen = new WeakMap(), I18N_SKIP = '#appList, #siteList, #cfgLang option[lang], .bubble, #time, script, style', I18N_ATTRS = ['placeholder', 'aria-label', 'title'];
+  function applyTo(store, value, write) { // keeps the English source so the language can be switched back
+    var rec = store.rec; if (!rec || rec.out !== value) rec = store.rec = { src: value, out: value };
+    var out = tx(rec.src); if (out !== value) { rec.out = out; write(out); }
+  }
+  function localize(root) {
+    function slot(node, key) { var o = textSeen.get(node); if (!o) textSeen.set(node, o = {}); return o[key] || (o[key] = {}); }
+    function visit(n) {
+      if (n.nodeType === 3) { if (n.parentElement && !n.parentElement.closest(I18N_SKIP)) applyTo(slot(n, 'text'), n.data, function (v) { n.data = v; }); return; }
+      if (n.nodeType !== 1) return;
+      I18N_ATTRS.forEach(function (a) { if (n.hasAttribute(a)) applyTo(slot(n, a), n.getAttribute(a), function (v) { n.setAttribute(a, v); }); });
+      for (var c = n.firstChild; c; c = c.nextSibling) visit(c);
+    }
+    visit(root);
+  }
+  function applyLanguage() { document.documentElement.lang = LANGS[langIndex()]; localize(document.body); }
+  function watchLanguage() {
+    applyLanguage();
+    new MutationObserver(function (list) {
+      if (!langIndex()) return;
+      list.forEach(function (m) { if (m.type === 'childList') [].forEach.call(m.addedNodes, localize); else localize(m.target); });
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
+  }
+
   var NAMES = { focus: 'Focus', short: 'Short break', long: 'Long break' };
 
   function total() { return cfg[mode] * 60000; }
@@ -377,7 +526,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     labelEl.textContent = NAMES[mode];
     ring.style.strokeDashoffset = C * (1 - remaining / total());
     startBtn.textContent = running ? 'Pause' : (remaining < total() ? 'Resume' : 'Start');
-    document.title = (running || remaining < total() ? fmt(remaining) + ' · ' : '') + NAMES[mode] + ' · Flowtide';
+    document.title = (running || remaining < total() ? fmt(remaining) + ' · ' : '') + tx(NAMES[mode]) + ' · Flowtide';
     var pips = $('pips'); pips.innerHTML = '';
     for (var i = 0; i < cfg.every; i++) {
       var p = document.createElement('span');
@@ -474,7 +623,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     updateTray();
     timeEl.textContent = fmt(remaining);
     ring.style.strokeDashoffset = C * (1 - Math.max(0, remaining) / total());
-    document.title = fmt(remaining) + ' · ' + NAMES[mode] + ' · Flowtide';
+    document.title = fmt(remaining) + ' · ' + tx(NAMES[mode]) + ' · Flowtide';
   }
 
   // Mac app: raise the timer window when a session ends so it cannot be missed.
@@ -541,7 +690,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     if (open) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   function fillCfg() {
-    $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
+    $('cfgLang').value = LANGS.indexOf(cfg.lang) >= 0 ? cfg.lang : 'auto'; $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
     $('cfgEvery').value = cfg.every; $('cfgAuto').checked = cfg.auto; $('cfgAutoBreak').checked = cfg.autoBreak !== false; $('cfgSound').checked = cfg.sound;
     $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false; $('cfgFront').checked = cfg.front !== false; $('cfgChars').checked = cfg.chars !== false;
     $('cfgBlock').checked = !!cfg.block; $('cfgBlockMode').value = cfg.blockMode === 'quit' ? 'quit' : 'hide';
@@ -630,7 +779,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       pending.shift(); save('flowtide.pending', pending);
       flushing = false; lastNotionError = null;
       if (pending.length) return flushNotion();
-      setNotionStatus('Logged to Notion at ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.');
+      setNotionStatus('Logged to Notion at ' + new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) + '.');
       $('notionRetry').hidden = true;
       return loadNotionTotals();
     }).catch(function (e) {
@@ -726,25 +875,25 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   }
   function updateTray() {
     if (!desktop || !desktop.tray || !trayWanted) return;
-    var title = (running || remaining < total()) ? fmt(remaining) : 'Ready';
-    var key = title + '|' + running + '|' + mode;
+    var title = (running || remaining < total()) ? fmt(remaining) : tx('Ready');
+    var key = langIndex() + '|' + title + '|' + running + '|' + mode;
     if (key === lastTray) return;
     lastTray = key;
     desktop.tray.set({
       title: title,
-      toolTip: NAMES[mode] + (running ? ' running' : ' paused'),
+      toolTip: tx('{0} ' + (running ? 'running' : 'paused')).replace('{0}', tx(NAMES[mode])),
       menu: [
-        { label: running ? 'Pause' : 'Start', click: toggle },
-        { label: 'Reset', click: resetTimer },
+        { label: tx(running ? 'Pause' : 'Start'), click: toggle },
+        { label: tx('Reset'), click: resetTimer },
         { type: 'separator' },
-        { label: 'Show Flowtide', click: function () { desktop.window.show().catch(function () {}); } }
+        { label: tx('Show Flowtide'), click: function () { desktop.window.show().catch(function () {}); } }
       ]
     }).catch(function () { trayWanted = false; });
   }
   function notifyDone() {
     if (!desktop || !desktop.notification) return;
     var body = mode === 'focus' ? 'Focus session finished. Time for a break.' : 'Break over. Ready to focus?';
-    desktop.notification.show({ body: body }).catch(function () {});
+    desktop.notification.show({ body: tx(body) }).catch(function () {});
   }
   if (window.claude && typeof window.claude.use === 'function') {
     window.claude.use('desktop').then(function (d) {
@@ -826,7 +975,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
         save('flowtide.blocked', blockedApps); syncBlock(true); updateBlockStatus();
       });
       var span = document.createElement('span');
-      span.textContent = a.name + (a.locked ? ' (shows this timer)' : '') + (a.running && !a.locked ? ' · open now' : '');
+      span.textContent = a.name + (a.locked ? tx(' (shows this timer)') : '') + (a.running && !a.locked ? tx(' · open now') : '');
       label.appendChild(cb); label.appendChild(span); box.appendChild(label);
     });
   }
@@ -995,7 +1144,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     }
     return st;
   }
-  var stageRaf = 0, stageLast = 0;
+  var stageIdle = 0, stageRaf = 0, stageLast = 0;
   function stageFrame(now) {
     stageRaf = 0;
     if (!cfg.chars || document.hidden || !sctx || !sctx.beginPath) return;
@@ -1011,7 +1160,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       }
     }
     stageRaf = requestAnimationFrame(stageFrame);
-    if (!busy && !tsu) { cancelAnimationFrame(stageRaf); stageRaf = 0; setTimeout(stageKick, 1000); }
+    if (!busy && !tsu) { cancelAnimationFrame(stageRaf); stageRaf = 0; clearTimeout(stageIdle); stageIdle = setTimeout(stageKick, 1000); }
   }
   function stageKick() { if (!stageRaf && cfg.chars) stageRaf = requestAnimationFrame(stageFrame); }
   function renderStageVisible() { $('stage').hidden = cfg.chars === false; if (cfg.chars !== false) stageKick(); }
@@ -1101,9 +1250,9 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     var tip = $('chartTip'), wrap = $('chartWrap'), body = $('chartTable').tBodies[0]; body.textContent = '';
     list.forEach(function (it, idx) {
       var cx = L + slot * idx + slot / 2, h = it.min > 0 ? Math.max(3, ph * it.min / top) : 0, x = cx - bw / 2, y = T + ph - h, r = Math.min(4, h);
-      var label = it.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + (it.min ? fmtMin(it.min) : 'no focus time');
+      var label = it.date.toLocaleDateString(locale(), { weekday: 'short', month: 'short', day: 'numeric' }) + ': ' + (it.min ? fmtMin(it.min) : tx('no focus time'));
       var tr = document.createElement('tr'), c1 = document.createElement('td'), c2 = document.createElement('td');
-      c1.textContent = it.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' }); c2.textContent = it.min ? fmtMin(it.min) : '-';
+      c1.textContent = it.date.toLocaleDateString(locale(), { month: 'short', day: 'numeric', weekday: 'short' }); c2.textContent = it.min ? fmtMin(it.min) : '-';
       tr.appendChild(c1); tr.appendChild(c2); body.appendChild(tr);
       var hit = el('rect', { class: 'hit', x: cx - slot / 2, y: T, width: slot, height: ph, tabindex: '0', 'aria-label': label });
       function show() { tip.textContent = label; tip.hidden = false; tip.style.left = (cx / W * wrap.clientWidth) + 'px'; tip.style.top = (Math.max(y, T) / H * wrap.clientHeight - 4) + 'px'; }
@@ -1115,7 +1264,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       var showX = chartRange === 7 || idx % 7 === chartRange % 7 || it.today;
       if (showX && !(chartRange === 30 && !it.today && idx > chartRange - 4)) {
         var xl = el('text', { class: 'axis', x: cx, y: H - 6, 'text-anchor': 'middle' });
-        xl.textContent = chartRange === 7 ? it.date.toLocaleDateString(undefined, { weekday: 'short' }) : (it.date.getMonth() + 1) + '/' + it.date.getDate(); svg.appendChild(xl);
+        xl.textContent = chartRange === 7 ? it.date.toLocaleDateString(locale(), { weekday: 'short' }) : (it.date.getMonth() + 1) + '/' + it.date.getDate(); svg.appendChild(xl);
       }
     });
     var old = wrap.querySelector('svg'); if (old) wrap.removeChild(old);
@@ -1188,6 +1337,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     if (e.key === 'Escape') { closeBonus(); }
     else if (e.key === 'Tab') { e.preventDefault(); $('bonusAction').focus(); }   // keep focus inside the dialog
   });
+  $('cfgLang').addEventListener('change', function () { cfg.lang = this.value; save('flowtide.cfg', cfg); applyLanguage(); render(); if (!$('statsDlg').hidden) renderChart(); });
   $('cfgFront').addEventListener('change', function () { cfg.front = this.checked; save('flowtide.cfg', cfg); });
   $('cfgLoginBonus').addEventListener('change', function () { cfg.loginBonus = this.checked; save('flowtide.cfg', cfg); });
   function maybeShowLogin() {
@@ -1199,7 +1349,9 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   $('task').value = savedTask;
   $('task').addEventListener('input', function () { save('flowtide.task', this.value); });
 
-  fillCfg(); remaining = total(); render(); renderStats(); notionIdle(); maybeShowLogin();
+  fillCfg(); remaining = total(); render(); renderStats(); notionIdle();
+  if (viaHelper) $('keysHint').textContent = 'Space starts or pauses. R resets. S skips. Settings and stats are saved on this Mac.';
+  watchLanguage(); maybeShowLogin();
 })();
 </script>
 </body>

@@ -45,3 +45,7 @@ Run once in Terminal (needs `xcode-select --install` if `swiftc` is missing):
     bash "$HOME/Applications/Flowtide Timer.app/Contents/Resources/build-native.sh"
 
 This compiles `mac-app/native/FlowtideTimer.swift` into the app, so Flowtide Timer opens in its own window with its own Dock icon. View → Keep on Top (⇧⌘T) pins the window above others.
+
+## Languages
+
+English, Japanese and German, under Settings → Language. To add one, add a column to `WORDS` and its code to `LANGS` in `web/index.html`, plus an option in the `cfgLang` menu.
