@@ -1051,29 +1051,32 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     }
     cfgc.list = list; return cfgc;
   }
+  var FURC = '#ecdca4', FACEC = '#fbf2d2', EARC = '#dcc686', HR = '#ed1c24', HG = '#22b14c', MOUTH = '#6d1a26';
   var HIROSHI = buildChar(function (P) {
-    P('body', 2, 0, 2, 2, 3, 2, FUR); P('body', 6, 0, 2, 2, 3, 2, FUR);              // legs
-    P('body', 1, 3, 1, 8, 6, 5, '#e8852b');                                          // smock
-    P('armL', -1, 3, 2, 2, 6, 2, FUR); P('armR', 9, 3, 2, 2, 6, 2, FUR);             // arms
-    P('head', 1, 9, 0, 8, 7, 7, FUR); P('head', 2, 10, 7, 6, 4, 1, SKIN);            // head, face
-    P('head', -1, 11, 2, 2, 3, 2, SKIN); P('head', 9, 11, 2, 2, 3, 2, SKIN);         // ears
-    P('head', 3, 12, 7, 1, 1, 1, DARK); P('head', 6, 12, 7, 1, 1, 1, DARK);          // eyes
-    P('head', 3, 13, 7, 1, 1, 1, SKIN, DARK); P('head', 6, 13, 7, 1, 1, 1, SKIN, DARK); // brows (angry when talking)
-    P('head', 3, 11, 7, 4, 1, 1, SKIN, DARK); P('head', 3, 10, 7, 4, 1, 1, '#8a5a3a', DARK); // mouth
-    P('head', 0, 16, 0, 10, 1, 7, '#7b3fa0'); P('head', 2, 17, 1, 6, 1, 5, '#7b3fa0'); P('head', 4, 18, 3, 2, 1, 2, '#7b3fa0'); // beret
-  }, { cx: 5, cz: 3.5, piv: { head: [5, 9, 3.5], armL: [0, 9, 3], armR: [10, 9, 3] } });
+    P('body', 2, 0, 2, 2, 3, 3, FURC); P('body', 6, 0, 2, 2, 3, 3, FURC); P('body', 1, 2, 1, 8, 2, 5, '#8c1d2b');   // legs, shorts
+    P('body', 1, 4, 1, 8, 5, 5, FURC); P('body', 3, 9, 2, 4, 1, 3, FURC);                                            // torso, neck
+    P('body', 2, 8, 5, 1, 1, 1, HR); P('body', 3, 7, 5, 1, 1, 1, HR); P('body', 6, 7, 5, 1, 1, 1, HR); P('body', 7, 8, 5, 1, 1, 1, HR); P('body', 4, 5, 6, 2, 2, 1, HR); // round pendant
+    P('armL', -1, 4, 2, 2, 5, 3, FURC); P('armL', -1, 3, 2, 2, 1, 3, HR); P('armL', -1, 2, 2, 2, 1, 3, FACEC);
+    P('armR', 9, 4, 2, 2, 5, 3, FURC); P('armR', 9, 3, 2, 2, 1, 3, HR); P('armR', 9, 2, 2, 2, 1, 3, FACEC);
+    P('head', 1, 10, 0, 8, 9, 7, FURC); P('head', -1, 11, 2, 2, 6, 3, FURC); P('head', 9, 11, 2, 2, 6, 3, FURC);     // head, big ears
+    P('head', -1, 12, 4, 1, 4, 1, EARC); P('head', 10, 12, 4, 1, 4, 1, EARC);
+    P('head', 2, 10, 6, 6, 6, 1, FACEC); P('head', 2, 16, 6, 2, 1, 1, FACEC); P('head', 6, 16, 6, 2, 1, 1, FACEC);   // face with the pointed hairline
+    P('head', 1, 14, 7, 8, 1, 1, HR); P('head', 2, 13, 7, 2, 1, 1, HR); P('head', 6, 13, 7, 2, 1, 1, HR); P('head', 2, 14, 7, 1, 1, 1, '#ff8a8a'); P('head', 6, 14, 7, 1, 1, 1, '#ff8a8a'); // sunglasses
+    P('head', 2, 11, 6, 6, 1, 1, HR); P('head', 3, 11, 6, 4, 1, 1, WHITE); P('head', 3, 10, 6, 4, 1, 1, FACEC, MOUTH); // grin
+    P('head', 3, 9, 7, 4, 1, 1, HR); P('head', 3, 8, 7, 1, 1, 1, HR); P('head', 5, 8, 7, 1, 1, 1, HR);               // jagged beard
+  }, { cx: 5, cz: 3.5, piv: { head: [5, 10, 3.5], armL: [0, 9, 3.5], armR: [10, 9, 3.5] } });
   var HIPPIE = buildChar(function (P) {
-    P('body', 2, 0, 2, 3, 4, 3, NAVY); P('body', 7, 0, 2, 3, 4, 3, NAVY);            // legs
-    P('body', 1, 4, 1, 10, 7, 6, NAVY); P('body', 4, 8, 7, 4, 3, 1, WHITE); P('body', 5, 4, 7, 2, 7, 1, RED); // suit, shirt, tie
-    P('armL', -1, 5, 2, 2, 6, 3, NAVY); P('armL', -1, 3, 2, 2, 2, 3, FUR);
-    P('armR', 11, 5, 2, 2, 6, 3, NAVY); P('armR', 11, 3, 2, 2, 2, 3, FUR);
-    P('head', 1, 11, 0, 10, 8, 8, FUR); P('head', 2, 12, 8, 8, 5, 1, SKIN);
-    P('head', -1, 14, 3, 2, 3, 2, SKIN); P('head', 11, 14, 3, 2, 3, 2, SKIN);
-    P('head', 3, 15, 8, 1, 1, 1, DARK); P('head', 8, 15, 8, 1, 1, 1, DARK);
-    P('head', 3, 16, 8, 2, 1, 1, SKIN, DARK); P('head', 7, 16, 8, 2, 1, 1, SKIN, DARK);
-    P('head', 4, 13, 8, 4, 1, 1, SKIN, DARK); P('head', 4, 12, 8, 4, 1, 1, '#8a5a3a', DARK);
-    P('head', 3, 19, 3, 4, 1, 3, '#553623'); P('head', 5, 19, 2, 3, 1, 2, '#553623');
-  }, { cx: 6, cz: 4, piv: { head: [6, 11, 4], armL: [0, 11, 3.5], armR: [12, 11, 3.5] } });
+    P('body', 2, 0, 2, 3, 3, 3, FURC); P('body', 7, 0, 2, 3, 3, 3, FURC); P('body', 1, 2, 1, 10, 2, 6, '#1d6b3a');   // legs, trousers
+    P('body', 1, 4, 1, 10, 6, 6, FURC); P('body', 3, 10, 2, 6, 1, 4, FURC);                                          // broad torso, thick neck
+    P('body', 2, 9, 6, 1, 1, 1, HG); P('body', 3, 8, 6, 1, 1, 1, HG); P('body', 8, 8, 6, 1, 1, 1, HG); P('body', 9, 9, 6, 1, 1, 1, HG); P('body', 4, 7, 6, 4, 1, 1, HG); P('body', 5, 5, 7, 2, 3, 1, HG); // square pendant
+    P('armL', -2, 5, 2, 3, 5, 4, FURC); P('armL', -2, 4, 2, 3, 1, 4, HG); P('armL', -2, 3, 2, 3, 1, 4, FACEC);
+    P('armR', 11, 5, 2, 3, 5, 4, FURC); P('armR', 11, 4, 2, 3, 1, 4, HG); P('armR', 11, 3, 2, 3, 1, 4, FACEC);
+    P('head', 1, 11, 0, 10, 9, 8, FURC); P('head', -1, 12, 3, 2, 6, 3, FURC); P('head', 11, 12, 3, 2, 6, 3, FURC);
+    P('head', -1, 13, 5, 1, 4, 1, EARC); P('head', 12, 13, 5, 1, 4, 1, EARC);
+    P('head', 2, 11, 7, 8, 3, 1, FACEC); P('head', 3, 14, 7, 6, 3, 1, FACEC); P('head', 2, 17, 7, 3, 1, 1, FACEC); P('head', 7, 17, 7, 3, 1, 1, FACEC);
+    P('head', 1, 16, 8, 10, 1, 1, HG); P('head', 3, 14, 8, 2, 2, 1, '#bdf3cd'); P('head', 7, 14, 8, 2, 2, 1, '#bdf3cd'); P('head', 4, 15, 8, 1, 1, 1, DARK); P('head', 7, 15, 8, 1, 1, 1, DARK); P('head', 3, 14, 8, 2, 1, 1, HG); P('head', 7, 14, 8, 2, 1, 1, HG); // glasses
+    P('head', 2, 12, 7, 8, 1, 1, HG); P('head', 3, 12, 7, 6, 1, 1, WHITE); P('head', 3, 11, 7, 6, 1, 1, FACEC, MOUTH);
+  }, { cx: 6, cz: 4, piv: { head: [6, 11, 4], armL: [0, 10, 4], armR: [12, 10, 4] } });
   var PINK = '#d9416f', PINKL = '#f07f9f', PINKD = '#b02a55', CREAM = '#f6efe8', CRIM = '#c01f45', PALE = '#f3cdb0';
   var MOMO = buildChar(function (P) {
     P('body', 2, 0, 2, 3, 3, 3, CRIM); P('body', 6, 0, 2, 3, 3, 3, CRIM);                                      // legs
@@ -1106,7 +1109,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   }, { cx: 5.5, cz: 4, piv: { head: [5.5, 10, 4], armL: [0, 10, 3.5], armR: [11, 10, 3.5] } });
   var VOXEL = { momo: MOMO, mirai: MIRAI, hiroshi: HIROSHI, hippie: HIPPIE };
   function who(i) { var k = i ? cfg.charR : cfg.charL; return VOXEL[k] ? k : i ? 'mirai' : 'momo'; }
-  var PITCH = 0.5, SC = 12, LIGHT = [-0.35, 0.8, 0.5];
+  var PITCH = 0.5, SC = 12, LIGHT = [-0.12, 0.55, 0.83];
   function mul(a, b) { // 3x3 row-major
     var r = [], i, j; for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) r.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return r;
   }
@@ -1133,7 +1136,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
         var ax = [A[k], A[3 + k], A[6 + k]]; if (Math.abs(ax[2]) < 0.02) continue;
         var s = ax[2] > 0 ? 1 : -1, nx = [ax[0] * s, ax[1] * s, ax[2] * s];
         var u = [A[(k + 1) % 3], A[3 + (k + 1) % 3], A[6 + (k + 1) % 3]], w = [A[(k + 2) % 3], A[3 + (k + 2) % 3], A[6 + (k + 2) % 3]];
-        var lum = 0.68 + 0.5 * Math.max(0, nx[0] * LIGHT[0] + nx[1] * LIGHT[1] + nx[2] * LIGHT[2]);
+        var lum = 0.74 + 0.38 * Math.max(0, nx[0] * LIGHT[0] + nx[1] * LIGHT[1] + nx[2] * LIGHT[2]);
         col = 'rgb(' + Math.min(255, base[0] * lum | 0) + ',' + Math.min(255, base[1] * lum | 0) + ',' + Math.min(255, base[2] * lum | 0) + ')';
         var cx = it.x + nx[0] * 0.5, cy = it.y + nx[1] * 0.5, e = 0.53;
         sctx.fillStyle = col; sctx.beginPath();
@@ -1176,7 +1179,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     return 1.1 * (1 - (t - 800) / 300);
   }
   function pose(i, now) {
-    var st = { yaw: (i ? -0.5 : 0.5), jump: 0, armL: 0, armR: 0, head: 0, talk: false }, s = now / 1000;
+    var st = { yaw: (i ? -0.34 : 0.34), jump: 0, armL: 0, armR: 0, head: 0, talk: false }, s = now / 1000;
     var mode_ = typeof mode !== 'undefined' ? mode : 'focus', work = typeof running !== 'undefined' && running;
     if (!charsReduce) {
       st.yaw += Math.sin(s * 0.9 + i) * 0.12;
@@ -1243,29 +1246,68 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     function g(id, a, b, c) { return '<linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset=".55" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient>'; }
     return '<defs>' + g('eyeHi', '#5b2a86', '#a45be0', '#ffb3ec') + g('eyeMi', '#16306e', '#3b7be0', '#a8e4ff') + g('eyeMo', '#7d1f42', '#d8557f', '#ffc4d4') + g('eyeHp', '#7a3a05', '#e08a1e', '#ffe58a') + '</defs>';
   }
-  var ANIME = {};
+  // Hiroshi (red) and Hippie (green): cream-coloured male chimps with big ears, glasses, a toothy grin and a pendant.
+  function chimpTeeth(d, col, lines, inside) {
+    return (inside || '') + '<path d="' + d + '" fill="' + (inside ? 'none' : '#fff') + '" stroke="' + col + '" stroke-width="4.5" stroke-linejoin="round"/><path d="' + lines + '" fill="none" stroke="' + col + '" stroke-width="3"/>';
+  }
+  function chimpFigure(o, i) {
+    var L = 'stroke="#2b2118" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"', T = L.replace('"4"', '"6"');
+    var propL = i ? HARISEN : o.prop, propR = i ? o.prop : HARISEN, FUR2 = '#ecdca4', FACE2 = '#faf1d0';
+    function flip(d) { return '<g transform="scale(-1,1)">' + d + '</g>'; }
+    var ear = '<path d="M-46,-262 C-88,-268 -106,-222 -101,-180 C-97,-144 -76,-130 -52,-140Z" fill="' + FUR2 + '" ' + L + '/><path d="M-62,-240 C-84,-232 -90,-206 -86,-180 C-83,-162 -74,-154 -64,-154Z" fill="#dfc98a"/>';
+    var arm = function (side, prop) {
+      return '<g data-p="' + (side < 0 ? 'armL' : 'armR') + '"><g transform="translate(' + side * o.sh[0] + ',' + o.sh[1] + ') scale(' + o.sh[2] + ')">' + prop +
+        '<path d="M-13,-6 C-20,14 -17,34 -13,52 C-12,68 12,68 13,52 C17,34 20,14 13,-6 C8,-15 -8,-15 -13,-6Z" fill="' + FUR2 + '" ' + L + '/><path d="M-15,38 L15,38 L14,48 L-14,48Z" fill="' + o.col + '" ' + L.replace('"4"', '"3"') + '/></g></g>';
+    };
+    return '<ellipse rx="' + o.shadow + '" ry="9" fill="#000" opacity=".12"/><g data-p="root"><g data-p="hairB"></g>' + o.legs + o.body(FUR2, L) +
+      '<g fill="none" stroke="' + o.col + '" stroke-width="4" stroke-linecap="round"><path d="' + o.chain + '"/></g>' + o.pendant + arm(-1, propL) + arm(1, propR) +
+      '<g data-p="head">' + ear + flip(ear) + (o.beard || '') +
+      '<path d="M-60,-196 C-68,-258 -54,-280 0,-281 C54,-280 68,-258 60,-196 C64,-150 48,-121 0,-120 C-48,-121 -64,-150 -60,-196Z" fill="' + FUR2 + '" ' + L + '/>' +
+      '<path d="' + o.face + '" fill="' + FACE2 + '" ' + L.replace('"4"', '"3.5"') + '/><path d="M-34,-271 C-20,-275 -4,-276 12,-275" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".6"/>' +
+      '<path d="M-6,-172 q3,-4 5,0 M3,-172 q3,-4 5,0" fill="none" ' + L.replace('"4"', '"3"') + '/>' +
+      '<g data-f="open">' + o.eyes + o.glasses + '</g>' +
+      '<g data-f="happy">' + (o.shades ? o.glasses + '<path d="M-42,-186 q11,-13 22,0 M20,-186 q11,-13 22,0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>' : '<path d="M-41,-188 q11,-14 22,0 M19,-188 q11,-14 22,0" fill="none" ' + T + '/>' + o.glasses) + '</g>' +
+      '<g data-f="squeeze"><path d="M-44,-202 L-20,-191 L-44,-180 M44,-202 L20,-191 L44,-180" fill="none" ' + T + '/><g transform="translate(6,-46) rotate(-13,0,-195)">' + o.glasses + '</g></g>' +
+      '<g data-f="smile">' + o.grin + '</g>' +
+      '<g data-f="talk">' + chimpTeeth('M-30,-160 C-10,-155 12,-156 32,-164 C32,-138 18,-127 0,-127 C-18,-127 -30,-138 -30,-160Z', o.col, 'M-28,-150 C-10,-146 12,-147 30,-153 M-15,-158 V-148 M0,-157 V-147 M15,-159 V-149',
+        '<path d="M-30,-160 C-10,-155 12,-156 32,-164 C32,-138 18,-127 0,-127 C-18,-127 -30,-138 -30,-160Z" fill="#6d1a26"/><path d="M-30,-160 C-10,-155 12,-156 32,-164 L30,-153 C12,-147 -10,-146 -28,-150Z" fill="#fff"/><ellipse cx="1" cy="-133" rx="12" ry="5" fill="#ff8d97"/>') + '</g>' +
+      '<g data-f="shout">' + chimpTeeth('M-38,-166 C-12,-159 12,-159 38,-166 C42,-132 22,-121 0,-121 C-22,-121 -42,-132 -38,-166Z', o.col, 'M-37,-154 C-12,-148 12,-148 37,-154 M-20,-162 V-150 M0,-160 V-149 M20,-162 V-150 M-28,-131 C-10,-137 10,-137 28,-131 M-10,-135 V-123 M10,-135 V-123',
+        '<path d="M-38,-166 C-12,-159 12,-159 38,-166 C42,-132 22,-121 0,-121 C-22,-121 -42,-132 -38,-166Z" fill="#fff"/><path d="M-37,-154 C-12,-148 12,-148 37,-154 C37,-142 33,-136 28,-131 C10,-137 -10,-137 -28,-131 C-33,-136 -37,-142 -37,-154Z" fill="#6d1a26"/>') + '</g>' +
+      '<g data-f="wavy">' + chimpTeeth('M-28,-156 q7,-7 14,0 t14,0 t14,0 t14,0 L26,-138 q-6.5,6 -13,0 t-13,0 t-13,0 t-13,0Z', o.col, 'M-28,-147 H28 M-14,-156 V-138 M0,-156 V-138 M14,-156 V-138') + '</g>' +
+      '<g data-f="calm" fill="none" ' + T + '><path d="' + o.brows + '"/></g><g data-f="angry" fill="none" ' + T.replace('"6"', '"8"') + '><path d="M-50,-226 L-14,-210 M50,-226 L14,-210"/></g>' +
+      '<g data-f="vein" fill="none" stroke="#e5323c" stroke-width="5" stroke-linecap="round" transform="translate(' + (i ? -54 : 54) + ',-262)"><path d="M-12,-4 Q-4,-4 -4,-12 M4,-12 Q4,-4 12,-4 M12,4 Q4,4 4,12 M-4,12 Q-4,4 -12,4"/></g>' +
+      '<g data-f="tear" fill="#8fd3ff" stroke="#3f8fc4" stroke-width="2"><path d="M-56,-180 c-10,12 -8,20 0,20 c8,0 8,-10 0,-20z M56,-180 c10,12 8,20 0,20 c-8,0 -8,-10 0,-20z"/></g></g></g>';
+  }
+  var ANIME = {}, CK = 'stroke="#2b2118" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+  function chimpLegs(w, top, col) {
+    function leg(m) { return '<g transform="scale(' + m + ',1)"><path d="M4,' + top + ' H' + w + ' L' + (w - 3) + ',-12 H5Z" fill="#ecdca4" ' + CK + '/><path d="M1,-2 C0,-17 ' + (w + 8) + ',-19 ' + (w + 9) + ',-2Z" fill="#faf1d0" ' + CK + '/></g>'; }
+    return leg(-1) + leg(1) + '<path d="M' + -(w + 5) + ',' + top + ' H' + (w + 5) + ' L' + (w + 7) + ',-24 H3 L0,-34 L-3,-24 H' + -(w + 7) + 'Z" fill="' + col + '" ' + CK + '/>';
+  }
   ANIME.hiroshi = {
-    hair: '#b9764a', hairDark: '#8d5232', eye: 'eyeHi', sleeve: '#ff9d3c', cuff: '#fff6e8',
-    back: 'M-84,-200 C-92,-292 92,-292 84,-200 C92,-168 90,-140 70,-122 C62,-128 58,-128 50,-120 L-50,-120 C-58,-128 -62,-128 -70,-122 C-90,-140 -92,-168 -84,-200Z',
-    bangs: 'M-78,-168 C-98,-290 98,-290 78,-168 C74,-186 70,-200 60,-214 C59,-202 54,-195 46,-190 C45,-204 38,-216 28,-224 C27,-208 17,-198 4,-193 C7,-206 3,-217 -5,-226 C-11,-208 -25,-197 -40,-191 C-37,-203 -41,-213 -47,-219 C-56,-204 -70,-190 -78,-168Z',
-    smile: 'M-11,-148 C-8,-140 -1,-140 0,-147 C1,-140 8,-140 11,-148', brows: 'M-44,-211 q12,-7 23,-1 M44,-211 q-12,-7 -23,-1',
-    legs: '<g ' + SK + '><path d="M-28,-44 h22 v34 h-22z M6,-44 h22 v34 h-22z" fill="#ffe3cf"/><path d="M-30,-22 h26 v12 h-26z M4,-22 h26 v12 h-26z" fill="#fff"/><path d="M-36,-3 C-38,-16 -4,-18 -3,-3Z M36,-3 C38,-16 4,-18 3,-3Z" fill="#7b3fa0"/></g>',
-    body: '<path d="M-34,-128 C-46,-96 -56,-66 -60,-38 C-40,-30 40,-30 60,-38 C56,-66 46,-96 34,-128Z" fill="#ff9d3c" ' + SK + '/><path d="M-52,-62 C-30,-54 30,-54 52,-62 L55,-52 C30,-44 -30,-44 -55,-52Z" fill="#fff6e8" opacity=".85"/>' +
-      '<circle cx="-26" cy="-74" r="7" fill="#5ec4e8"/><circle cx="24" cy="-80" r="5" fill="#ff6b8f"/><circle cx="32" cy="-68" r="4" fill="#7ed67a"/>' +
-      '<path d="M-4,-116 C-30,-134 -34,-98 -4,-110 M4,-116 C30,-134 34,-98 4,-110" fill="#7b3fa0" ' + SK + '/><circle cy="-113" r="7" fill="#9a59c4" ' + SK + '/>',
-    prop: '<g transform="translate(0,60) rotate(-28)"><path d="M-5,-34 h10 v52 l-5,13 l-5,-13z" fill="#ffd84d" ' + SK + '/><path d="M-5,-34 h10 v9 h-10z" fill="#ff8d97"/><path d="M-2.5,25 l2.5,6 l2.5,-6z" fill="' + LINE + '"/></g>',
-    hat: '<g ' + SK + '><path d="M-74,-244 C-104,-302 26,-322 74,-262 C86,-246 60,-236 40,-240 C6,-250 -40,-246 -74,-244Z" fill="#8e4cc0"/><path d="M-14,-296 C-14,-306 -8,-312 0,-311" fill="none" stroke-width="7"/></g><path d="M-62,-262 C-40,-286 -10,-292 14,-288" fill="none" stroke="#c79be8" stroke-width="6" stroke-linecap="round"/>'
+    make: chimpFigure, shades: true, col: '#ed1c24', shadow: 62, sh: [45, -108, 1],
+    legs: chimpLegs(34, -54, '#8c1d2b'),
+    body: function (fur, L) { return '<path d="M-22,-138 L-23,-124 C-50,-120 -58,-106 -53,-86 C-49,-70 -42,-62 -41,-48 C-24,-42 24,-42 41,-48 C42,-62 49,-70 53,-86 C58,-106 50,-120 23,-124 L22,-138Z" fill="' + fur + '" ' + L + '/>'; },
+    chain: 'M-36,-116 C-28,-88 -16,-78 -6,-76 M36,-116 C28,-88 16,-78 6,-76',
+    pendant: '<path d="M-10,-86 C4,-92 18,-76 14,-62 C8,-50 -10,-54 -14,-66 C-16,-74 -16,-82 -10,-86Z" fill="#ed1c24" ' + CK.replace('"4"', '"3"') + '/><path d="M-6,-76 q3,-5 8,-4" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>',
+    beard: '<path d="M-32,-132 L-20,-92 L-8,-112 L-2,-82 L7,-108 L15,-88 L30,-132Z" fill="#ed1c24" ' + CK + '/>',
+    face: 'M-46,-156 C-50,-186 -52,-212 -47,-238 C-42,-258 -32,-254 -23,-240 C-14,-226 -8,-226 4,-233 C20,-243 38,-262 46,-240 C51,-214 48,-186 48,-160 C50,-138 34,-125 2,-125 C-32,-125 -44,-138 -46,-156Z',
+    eyes: '', brows: 'M-46,-217 L-16,-213 M46,-221 L16,-213',
+    glasses: '<g ' + CK + '><path d="M-52,-200 L-68,-206 M52,-202 L68,-208" stroke="#ed1c24" stroke-width="5"/><path d="M-12,-194 Q0,-199 12,-194" fill="none" stroke="#ed1c24" stroke-width="6"/><path d="M-55,-205 L-9,-201 C-9,-184 -18,-174 -33,-174 C-48,-175 -54,-190 -55,-205Z M55,-207 L9,-201 C9,-184 18,-174 33,-174 C48,-175 54,-190 55,-207Z" fill="#ed1c24"/></g><path d="M-45,-198 L-36,-181 M-36,-198 L-30,-187 M20,-197 L29,-180 M29,-198 L35,-187" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75"/>',
+    grin: chimpTeeth('M-32,-158 C-10,-154 14,-158 36,-168 C32,-148 18,-136 -2,-135 C-16,-135 -30,-136 -36,-138Z', '#ed1c24', 'M-34,-148 C-10,-144 12,-147 30,-154 M-18,-156 L-21,-136 M-3,-156 L-4,-135 M11,-158 L11,-138 M23,-162 L22,-145'),
+    prop: '<g transform="translate(0,60) rotate(-28)"><path d="M-5,-34 h10 v52 l-5,13 l-5,-13z" fill="#ffd84d" ' + CK.replace('"4"', '"3"') + '/><path d="M-5,-34 h10 v9 h-10z" fill="#ff8d97"/><path d="M-2.5,25 l2.5,6 l2.5,-6z" fill="#2b2118"/></g>'
   };
   ANIME.hippie = {
-    hair: '#574a6e', hairDark: '#3b3150', eye: 'eyeHp', lash: 'M-20,-8 C-12,-19 12,-19 20,-8', sleeve: '#34477e', cuff: '#fff',
-    back: 'M-84,-200 C-94,-294 94,-294 84,-200 C96,-150 100,-100 84,-62 C78,-78 72,-84 62,-76 L-62,-76 C-72,-84 -78,-78 -84,-62 C-100,-100 -96,-150 -84,-200Z',
-    bangs: 'M-78,-158 C-102,-298 102,-298 78,-158 C77,-184 73,-202 62,-218 C52,-204 36,-194 18,-190 C24,-200 26,-210 24,-220 C4,-204 -26,-196 -50,-196 C-46,-204 -46,-210 -48,-216 C-60,-202 -72,-184 -78,-158Z',
-    smile: 'M-10,-146 C-4,-140 6,-141 12,-149', brows: 'M-46,-210 L-20,-208 M46,-210 L20,-208',
-    legs: '<g ' + SK + '><path d="M-32,-48 h30 v38 h-30z M2,-48 h30 v38 h-30z" fill="#2a3a68"/><path d="M-38,-3 C-40,-16 -3,-18 -2,-3Z M38,-3 C40,-16 3,-18 2,-3Z" fill="#6b3a2a"/></g>',
-    body: '<path d="M-36,-128 C-46,-100 -50,-70 -50,-40 C-34,-34 34,-34 50,-40 C50,-70 46,-100 36,-128Z" fill="#34477e" ' + SK + '/><path d="M-18,-130 L0,-74 L18,-130Z" fill="#fff" ' + SK + '/><path d="M-6,-124 h12 l-3,9 l6,30 l-9,11 l-9,-11 l6,-30z" fill="#e5484d" ' + SK + '/>' +
-      '<path d="M-18,-130 L-32,-106 L-22,-100 L0,-72 M18,-130 L32,-106 L22,-100 L0,-72" fill="none" ' + SK + '/><circle cx="0" cy="-56" r="4" fill="#ffd84d" stroke="' + LINE + '" stroke-width="2"/><path d="M30,-88 l3,6 l7,1 l-5,5 l1,7 l-6,-3 l-6,3 l1,-7 l-5,-5 l7,-1z" fill="#ffd84d" stroke="' + LINE + '" stroke-width="2"/>',
-    prop: '',
-    hat: '<path d="M4,-272 C-8,-300 20,-312 34,-298 C20,-300 12,-290 16,-272Z" fill="#574a6e" ' + SK + '/>'
+    make: chimpFigure, col: '#22b14c', shadow: 74, sh: [60, -112, 1.12],
+    legs: chimpLegs(42, -58, '#1d6b3a'),
+    body: function (fur, L) { return '<path d="M-34,-140 L-34,-128 C-66,-126 -78,-108 -71,-86 C-66,-70 -52,-66 -48,-50 C-28,-44 28,-44 48,-50 C52,-66 66,-70 71,-86 C78,-108 66,-126 34,-128 L34,-140Z" fill="' + fur + '" ' + L + '/><path d="M-36,-128 C-26,-106 26,-106 36,-128" fill="none" ' + L + '/>'; },
+    chain: 'M-54,-124 C-50,-98 -30,-82 -14,-82 M54,-124 C50,-98 30,-82 14,-82',
+    pendant: '<path d="M-15,-96 L15,-97 L15,-68 L-14,-67Z" fill="#22b14c" ' + CK.replace('"4"', '"3"') + '/><path d="M-8,-88 h9" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>',
+    face: 'M-52,-150 C-52,-170 -36,-178 -37,-196 C-38,-214 -48,-230 -46,-250 C-40,-266 -26,-262 -18,-250 C-12,-240 -6,-236 2,-238 C18,-242 34,-262 45,-252 C49,-232 38,-214 38,-196 C38,-178 52,-170 52,-150 C50,-132 32,-124 0,-124 C-32,-124 -50,-132 -52,-150Z',
+    eyes: '<g><ellipse cx="-27" cy="-189" rx="8" ry="10" fill="#123d22"/><ellipse cx="27" cy="-189" rx="8" ry="10" fill="#123d22"/><path d="M-27,-181 a6,5 0 0 0 5,-6 M27,-181 a6,5 0 0 0 5,-6" fill="none" stroke="#4fd07a" stroke-width="3"/><circle cx="-30" cy="-193" r="3" fill="#fff"/><circle cx="24" cy="-193" r="3" fill="#fff"/></g>',
+    brows: 'M-48,-214 L-16,-211 M48,-214 L16,-211',
+    glasses: '<g fill="#8ff0b0" fill-opacity=".28" stroke="#22b14c" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M-46,-200 L-9,-201 C-8,-184 -18,-172 -31,-172 C-42,-172 -46,-184 -46,-200Z M46,-200 L9,-201 C8,-184 18,-172 31,-172 C42,-172 46,-184 46,-200Z"/><path d="M-62,-208 L-46,-200 M-9,-201 Q0,-206 9,-201 M46,-200 L62,-208" fill="none"/></g>',
+    grin: chimpTeeth('M-36,-164 C-14,-155 14,-155 38,-168 L37,-144 C18,-133 -16,-133 -40,-144Z', '#22b14c', 'M-38,-154 C-14,-145 14,-145 38,-156 M-21,-159 L-23,-138 M-5,-157 V-136 M11,-157 V-136 M25,-161 V-139'),
+    prop: ''
   };
   ANIME.mirai = {
     human: true, smiley: true, hair: '#3f56a6', hairDark: '#283a78', eye: 'eyeMi', sleeve: '#fffdf8', cuff: '#2f86d6', prop: '',
@@ -1291,8 +1333,9 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     hat: '<g fill="#ffb3c8"><path d="M-42,-250 C-50,-236 -50,-222 -44,-206 C-38,-220 -34,-234 -30,-254Z"/><path d="M4,-258 C-2,-238 -2,-214 2,-196 C10,-212 16,-234 18,-257Z"/><path d="M46,-248 C50,-234 50,-220 46,-205 C40,-218 36,-232 34,-252Z"/></g>'
   };
   var animeSvg = $('stageAnime'), animeFig = null;
+  function figureFor(i) { var o = ANIME[who(i)]; return (o.make || animeFigure)(o, i); }
   function buildAnime() {
-    animeSvg.innerHTML = animeDefs() + '<g>' + animeFigure(ANIME[who(0)], 0) + '</g><g>' + animeFigure(ANIME[who(1)], 1) + '</g><g data-p="pow" style="display:none"><path d="M0,-44 L10,-16 L38,-26 L20,-2 L44,14 L14,14 L12,42 L-6,18 L-30,34 L-20,8 L-46,0 L-20,-10 L-30,-34 L-6,-20Z" fill="#ffe14d" stroke="#e5484d" stroke-width="5" stroke-linejoin="round"/></g>';
+    animeSvg.innerHTML = animeDefs() + '<g>' + figureFor(0) + '</g><g>' + figureFor(1) + '</g><g data-p="pow" style="display:none"><path d="M0,-44 L10,-16 L38,-26 L20,-2 L44,14 L14,14 L12,42 L-6,18 L-30,34 L-20,8 L-46,0 L-20,-10 L-30,-34 L-6,-20Z" fill="#ffe14d" stroke="#e5484d" stroke-width="5" stroke-linejoin="round"/></g>';
     animeFig = [0, 1].map(function (i) {
       var g = animeSvg.children[i + 1], f = { g: g, p: {}, f: {} };
       [].forEach.call(g.querySelectorAll('[data-p]'), function (n) { f.p[n.getAttribute('data-p')] = n; });
@@ -1342,11 +1385,11 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     F.g.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
     F.p.root.setAttribute('transform', 'rotate(' + lean.toFixed(2) + ') scale(' + (1 - sq).toFixed(3) + ',' + (1 + sq).toFixed(3) + ')');
     F.p.head.setAttribute('transform', 'rotate(' + nod.toFixed(2) + ',0,-128)'); F.p.hairB.setAttribute('transform', 'rotate(' + nod.toFixed(2) + ',0,-128)');
-    F.p.armL.setAttribute('transform', 'rotate(' + arm.L.toFixed(1) + ',-36,-114)'); F.p.armR.setAttribute('transform', 'rotate(' + arm.R.toFixed(1) + ',36,-114)');
+    var pv = ANIME[who(i)].sh || [36, -114]; F.p.armL.setAttribute('transform', 'rotate(' + arm.L.toFixed(1) + ',' + -pv[0] + ',' + pv[1] + ')'); F.p.armR.setAttribute('transform', 'rotate(' + arm.R.toFixed(1) + ',' + pv[0] + ',' + pv[1] + ')');
     F.p.fan.style.display = hitter && tt > 1100 && tt < (live ? 2920 : 3900) ? '' : 'none';
     var mad = hitter && tt > 1100 && tt < 4300, talk = tsu && !hitter && tt < 1300;
     var shut = ANIME[who(i)].smiley && !tsu;
-    var blink = live && !tsu && (s + i * 1.9) % 4.2 < 0.14;
+    var blink = live && !tsu && !ANIME[who(i)].shades && (s + i * 1.9) % 4.2 < 0.14;
     var on = { open: !struck && !rest && !blink && !shut || mad, happy: !struck && !mad && (rest || blink || shut), squeeze: struck, smile: !talk && !mad && !struck, talk: talk, shout: mad, wavy: struck, calm: !mad, angry: mad, vein: mad, tear: struck };
     if (tsu && on.happy) { on.happy = false; on.open = true; }
     Object.keys(F.f).forEach(function (n) { var v = on[n] ? '' : 'none'; if (F.f[n].style.display !== v) F.f[n].style.display = v; });
