@@ -152,6 +152,13 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 .kpi span { font-size: 11px; color: var(--muted); }
 .chart { border-top: 0; padding-top: 0; }
 .chart-empty { margin: 0; font-size: 12px; color: var(--muted); }
+.stage { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 6px 0 0; overflow: hidden; }
+.stage[hidden] { display: none; }
+.stage canvas { display: block; width: 100%; height: auto; }
+.bubble { position: absolute; top: 6px; max-width: 64%; background: #fff; color: #1e1a18; border: 2px solid #1e1a18; border-radius: 14px; padding: 5px 9px; font-size: 12px; font-weight: 700; line-height: 1.35; z-index: 2; }
+.bubble[hidden] { display: none; }
+.bubble.left { left: 10px; }
+.bubble.right { right: 10px; }
 @keyframes stamp { from { transform: scale(3) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(-8deg); opacity: 1; } }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent); } }
 .hint { font-size: 12px; color: var(--muted); margin: 0; }
@@ -206,6 +213,12 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
     </div>
   </section>
 
+  <section class="stage" id="stage" aria-label="Hiroshi and Hippie">
+    <div class="bubble left" id="bubbleL" role="status" hidden></div>
+    <div class="bubble right" id="bubbleR" role="status" hidden></div>
+    <canvas id="stageCv" width="880" height="390" aria-hidden="true"></canvas>
+  </section>
+
   <section class="stats" aria-label="Today">
     <div class="stat"><b id="sSessions">0</b><span>Sessions today</span></div>
     <div class="stat"><b id="sMinutes">0</b><span>Focus minutes</span></div>
@@ -221,6 +234,8 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       <label class="field" for="cfgLong">Long break<input type="number" id="cfgLong" min="1" max="90"></label>
       <label class="field" for="cfgEvery">Long break every<input type="number" id="cfgEvery" min="2" max="12"></label>
     </div>
+    <label class="check" for="cfgChars"><input type="checkbox" id="cfgChars"> Show Hiroshi and Hippie (they give a ツッコミ when you open a blocked app or site)</label>
+    <button class="btn" id="tsuPreview" type="button">Preview ツッコミ</button>
     <label class="check" for="cfgFront" id="frontRow" hidden><input type="checkbox" id="cfgFront"> Bring the app to the front when a session ends</label>
     <label class="check" for="cfgLoginBonus"><input type="checkbox" id="cfgLoginBonus"> Show the daily login bonus when I open the app</label>
     <label class="check" for="cfgAutoBreak"><input type="checkbox" id="cfgAutoBreak"> Start the break automatically after focus</label>
@@ -298,7 +313,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
 <script>
 (function () {
   var C = 2 * Math.PI * 110;
-  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, notion: true, block: false, blockMode: 'hide' };
+  var DEFAULTS = { focus: 25, short: 5, long: 15, every: 4, auto: true, sound: true, autoBreak: true, loginBonus: true, front: true, chars: true, notion: true, block: false, blockMode: 'hide' };
   var NOTION_DS = '4244ed59-96a5-81e6-868d-000bdd32338e'; // "Focus Sessions" database
   var cfg = Object.assign({}, DEFAULTS);
   var stats = { days: {} }; // { 'YYYY-MM-DD': {n:int, min:int} }
@@ -355,6 +370,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   }
 
   function render() {
+    if (typeof stageKick === 'function') stageKick();
     document.body.setAttribute('data-mode', mode);
     ['focus', 'short', 'long'].forEach(function (m) { $('m-' + m).setAttribute('aria-pressed', String(m === mode)); });
     timeEl.textContent = fmt(remaining);
@@ -527,7 +543,7 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
   function fillCfg() {
     $('cfgFocus').value = cfg.focus; $('cfgShort').value = cfg.short; $('cfgLong').value = cfg.long;
     $('cfgEvery').value = cfg.every; $('cfgAuto').checked = cfg.auto; $('cfgAutoBreak').checked = cfg.autoBreak !== false; $('cfgSound').checked = cfg.sound;
-    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false; $('cfgFront').checked = cfg.front !== false;
+    $('cfgNotion').checked = cfg.notion; $('cfgLoginBonus').checked = cfg.loginBonus !== false; $('cfgFront').checked = cfg.front !== false; $('cfgChars').checked = cfg.chars !== false;
     $('cfgBlock').checked = !!cfg.block; $('cfgBlockMode').value = cfg.blockMode === 'quit' ? 'quit' : 'hide';
   }
   function clamp(v, lo, hi, d) { v = parseInt(v, 10); return isNaN(v) ? d : Math.min(hi, Math.max(lo, v)); }
@@ -848,6 +864,172 @@ h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accen
       }
     });
   }
+
+  // ---- Chimpan Brothers: two voxel (3D pixel) chimps who give a tsukkomi when a blocked app or site is opened.
+  var stageCv = $('stageCv'), sctx = stageCv.getContext('2d'), bubbles = [$('bubbleL'), $('bubbleR')];
+  var charsReduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var FUR = '#6b4630', SKIN = '#e0b48a', DARK = '#1e1a18', WHITE = '#f4efe6', NAVY = '#27324f', RED = '#c0392b';
+  function rgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  function buildChar(fn, cfgc) {
+    var m = {};
+    function P(t, x0, y0, z0, w, h, d, c, alt) {
+      for (var i = 0; i < w; i++) for (var j = 0; j < h; j++) for (var k = 0; k < d; k++)
+        m[(x0 + i) + '|' + (y0 + j) + '|' + (z0 + k)] = { x: x0 + i, y: y0 + j, z: z0 + k, t: t, c: rgb(c), a: alt ? rgb(alt) : null };
+    }
+    fn(P);
+    var list = [], k, v;
+    for (k in m) {
+      v = m[k];
+      var inner = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].every(function (d) {
+        var n = m[(v.x + d[0]) + '|' + (v.y + d[1]) + '|' + (v.z + d[2])]; return n && n.t === v.t;
+      });
+      if (!inner) list.push(v);
+    }
+    cfgc.list = list; return cfgc;
+  }
+  var HIROSHI = buildChar(function (P) {
+    P('body', 2, 0, 2, 2, 3, 2, FUR); P('body', 6, 0, 2, 2, 3, 2, FUR);              // legs
+    P('body', 1, 3, 1, 8, 6, 5, '#e8852b');                                          // smock
+    P('armL', -1, 3, 2, 2, 6, 2, FUR); P('armR', 9, 3, 2, 2, 6, 2, FUR);             // arms
+    P('head', 1, 9, 0, 8, 7, 7, FUR); P('head', 2, 10, 7, 6, 4, 1, SKIN);            // head, face
+    P('head', -1, 11, 2, 2, 3, 2, SKIN); P('head', 9, 11, 2, 2, 3, 2, SKIN);         // ears
+    P('head', 3, 12, 7, 1, 1, 1, DARK); P('head', 6, 12, 7, 1, 1, 1, DARK);          // eyes
+    P('head', 3, 13, 7, 1, 1, 1, SKIN, DARK); P('head', 6, 13, 7, 1, 1, 1, SKIN, DARK); // brows (angry when talking)
+    P('head', 3, 11, 7, 4, 1, 1, SKIN, DARK); P('head', 3, 10, 7, 4, 1, 1, '#8a5a3a', DARK); // mouth
+    P('head', 0, 16, 0, 10, 1, 7, '#7b3fa0'); P('head', 2, 17, 1, 6, 1, 5, '#7b3fa0'); P('head', 4, 18, 3, 2, 1, 2, '#7b3fa0'); // beret
+  }, { cx: 5, cz: 3.5, piv: { head: [5, 9, 3.5], armL: [0, 9, 3], armR: [10, 9, 3] } });
+  var HIPPIE = buildChar(function (P) {
+    P('body', 2, 0, 2, 3, 4, 3, NAVY); P('body', 7, 0, 2, 3, 4, 3, NAVY);            // legs
+    P('body', 1, 4, 1, 10, 7, 6, NAVY); P('body', 4, 8, 7, 4, 3, 1, WHITE); P('body', 5, 4, 7, 2, 7, 1, RED); // suit, shirt, tie
+    P('armL', -1, 5, 2, 2, 6, 3, NAVY); P('armL', -1, 3, 2, 2, 2, 3, FUR);
+    P('armR', 11, 5, 2, 2, 6, 3, NAVY); P('armR', 11, 3, 2, 2, 2, 3, FUR);
+    P('head', 1, 11, 0, 10, 8, 8, FUR); P('head', 2, 12, 8, 8, 5, 1, SKIN);
+    P('head', -1, 14, 3, 2, 3, 2, SKIN); P('head', 11, 14, 3, 2, 3, 2, SKIN);
+    P('head', 3, 15, 8, 1, 1, 1, DARK); P('head', 8, 15, 8, 1, 1, 1, DARK);
+    P('head', 3, 16, 8, 2, 1, 1, SKIN, DARK); P('head', 7, 16, 8, 2, 1, 1, SKIN, DARK);
+    P('head', 4, 13, 8, 4, 1, 1, SKIN, DARK); P('head', 4, 12, 8, 4, 1, 1, '#8a5a3a', DARK);
+    P('head', 3, 19, 3, 4, 1, 3, '#553623'); P('head', 5, 19, 2, 3, 1, 2, '#553623');
+  }, { cx: 6, cz: 4, piv: { head: [6, 11, 4], armL: [0, 11, 3.5], armR: [12, 11, 3.5] } });
+  var CH = [HIROSHI, HIPPIE];
+  var PITCH = 0.5, SC = 13, LIGHT = [-0.35, 0.8, 0.5];
+  function mul(a, b) { // 3x3 row-major
+    var r = [], i, j; for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) r.push(a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]); return r;
+  }
+  function rotX(a) { var c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, -s, 0, s, c]; }
+  function rotY(a) { var c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; }
+  function ap(M, v) { return [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]]; }
+  // st: yaw, jump (voxels), armL/armR swing (radians, forward = positive), head nod, talk
+  function drawChar(ch, ox, oy, st) {
+    var cam = mul(rotX(PITCH), rotY(st.yaw)), parts = {}, items = [], names = ['body', 'head', 'armL', 'armR'];
+    names.forEach(function (n) {
+      var piv = ch.piv[n] || [ch.cx, 0, ch.cz], ang = n === 'armL' ? -st.armL : n === 'armR' ? -st.armR : n === 'head' ? st.head : 0;
+      var A = mul(cam, rotX(ang)), t = ap(cam, [piv[0] - ch.cx, piv[1] + st.jump, piv[2] - ch.cz]);
+      parts[n] = { A: A, t: t, piv: piv };
+    });
+    ch.list.forEach(function (v) {
+      var P = parts[v.t], d = [v.x + 0.5 - P.piv[0], v.y + 0.5 - P.piv[1], v.z + 0.5 - P.piv[2]], c = ap(P.A, d);
+      items.push({ v: v, P: P, x: c[0] + P.t[0], y: c[1] + P.t[1], z: c[2] + P.t[2] });
+    });
+    items.sort(function (a, b) { return a.z - b.z; });
+    var i, f, n, col, k, j;
+    for (i = 0; i < items.length; i++) {
+      var it = items[i], A = it.P.A, base = it.v.a && st.talk ? it.v.a : it.v.c;
+      for (k = 0; k < 3; k++) {
+        var ax = [A[k], A[3 + k], A[6 + k]]; if (Math.abs(ax[2]) < 0.02) continue;
+        var s = ax[2] > 0 ? 1 : -1, nx = [ax[0] * s, ax[1] * s, ax[2] * s];
+        var u = [A[(k + 1) % 3], A[3 + (k + 1) % 3], A[6 + (k + 1) % 3]], w = [A[(k + 2) % 3], A[3 + (k + 2) % 3], A[6 + (k + 2) % 3]];
+        var lum = 0.55 + 0.62 * Math.max(0, nx[0] * LIGHT[0] + nx[1] * LIGHT[1] + nx[2] * LIGHT[2]);
+        col = 'rgb(' + Math.min(255, base[0] * lum | 0) + ',' + Math.min(255, base[1] * lum | 0) + ',' + Math.min(255, base[2] * lum | 0) + ')';
+        var cx = it.x + nx[0] * 0.5, cy = it.y + nx[1] * 0.5, e = 0.53;
+        sctx.fillStyle = col; sctx.beginPath();
+        sctx.moveTo(ox + (cx + (u[0] + w[0]) * e) * SC, oy - (cy + (u[1] + w[1]) * e) * SC);
+        sctx.lineTo(ox + (cx + (u[0] - w[0]) * e) * SC, oy - (cy + (u[1] - w[1]) * e) * SC);
+        sctx.lineTo(ox + (cx - (u[0] + w[0]) * e) * SC, oy - (cy - (u[1] + w[1]) * e) * SC);
+        sctx.lineTo(ox + (cx - (u[0] - w[0]) * e) * SC, oy - (cy - (u[1] - w[1]) * e) * SC);
+        sctx.closePath(); sctx.fill();
+      }
+    }
+  }
+  // Tsukkomi lines: [who speaks first (0 = Hiroshi, 1 = Hippie), first line, second line]. The second one answers with a chop.
+  var TSUKKOMI = [
+    function (n) { return [0, 'おい、' + n + 'を開いたよね？', 'なんでやねん！今は集中の時間や！']; },
+    function (n) { return [1, '…' + n + 'か。悪くない選択だ。', '悪いわ！今すぐ閉じなさい！']; },
+    function (n) { return [0, n + 'は芸術やから…', '芸術ちゃうねん！仕事せえ！']; },
+    function (n) { return [1, '大統領にも休憩は大事だ。', '今は休憩ちゃうわ！' + n + '閉じい！']; },
+    function (n) { return [0, '見て見て、' + n + 'や！', '見るな見るな！集中や集中！']; }
+  ];
+  var tsu = null, lastTsuAt = 0, lastLine = -1;
+  function startTsukkomi(kind, name) {
+    var n = String(name || (kind === 'site' ? 'サイト' : 'アプリ')).slice(0, 18), i;
+    do { i = Math.floor(Math.random() * TSUKKOMI.length); } while (i === lastLine && TSUKKOMI.length > 1);
+    lastLine = i; lastTsuAt = Date.now();
+    tsu = { t0: performance.now(), lines: TSUKKOMI[i](n) };
+    if (cfg.front !== false && typeof bringToFront === 'function') bringToFront();
+    stageKick();
+  }
+  function chopAngle(t) { // t in ms from the start of the chop; forward = positive
+    if (t < 0 || t > 1100) return 0;
+    if (t < 350) return 2.4 * (t / 350);
+    if (t < 500) return 2.4 - 1.3 * ((t - 350) / 150);
+    if (t < 800) return 1.1;
+    return 1.1 * (1 - (t - 800) / 300);
+  }
+  function pose(i, now) {
+    var st = { yaw: (i ? -0.5 : 0.5), jump: 0, armL: 0, armR: 0, head: 0, talk: false }, s = now / 1000;
+    var mode_ = typeof mode !== 'undefined' ? mode : 'focus', work = typeof running !== 'undefined' && running;
+    if (!charsReduce) {
+      st.yaw += Math.sin(s * 0.9 + i) * 0.12;
+      if (work && mode_ === 'focus') st.head = 0.05 * Math.sin(s * 2.2 + i * 1.3);           // focusing: little nods
+      else if (work) st.jump = Math.abs(Math.sin(s * 3 + i)) * 0.9;                           // break: bouncing
+      else st.jump = 0;
+    }
+    if (tsu) {
+      var tt = now - tsu.t0, first = tsu.lines[0], second = 1 - first;
+      if (i === first) {
+        if (tt < 1300) { st.talk = true; if (!charsReduce) st.jump = Math.abs(Math.sin(tt / 1300 * Math.PI)) * 1.2; }
+        else if (tt > 1500 && tt < 2300 && !charsReduce) st.yaw += Math.sin((tt - 1500) / 40) * 0.12;   // shaken by the chop
+      } else if (tt > 1100) {
+        st.talk = tt < 3200; st.yaw += (i ? 0.45 : -0.45) * 0.0;
+        if (!charsReduce) { st.armR = chopAngle(tt - 1300); st.jump = tt > 1620 && tt < 2000 ? Math.sin((tt - 1620) / 380 * Math.PI) * 1.4 : 0; st.head = tt > 1300 && tt < 1700 ? 0.22 : 0; }
+      }
+    }
+    return st;
+  }
+  var stageRaf = 0, stageLast = 0;
+  function stageFrame(now) {
+    stageRaf = 0;
+    if (!cfg.chars || document.hidden || !sctx || !sctx.beginPath) return;
+    var busy = !!tsu || (!charsReduce && typeof running !== 'undefined' && running);
+    if (now - stageLast >= (tsu ? 33 : 66)) {
+      stageLast = now; sctx.clearRect(0, 0, stageCv.width, stageCv.height);
+      drawChar(HIROSHI, 250, 362, pose(0, now)); drawChar(HIPPIE, 630, 362, pose(1, now));
+      if (tsu) {
+        var tt = now - tsu.t0, f = tsu.lines[0], sec = 1 - f;
+        bubbles[f].textContent = tt < 1300 ? tsu.lines[1] : ''; bubbles[sec].textContent = tt > 1200 && tt < 4300 ? tsu.lines[2] : '';
+        bubbles[0].hidden = !bubbles[0].textContent; bubbles[1].hidden = !bubbles[1].textContent;
+        if (tt > 4400) { tsu = null; bubbles[0].hidden = bubbles[1].hidden = true; }
+      }
+    }
+    stageRaf = requestAnimationFrame(stageFrame);
+    if (!busy && !tsu) { cancelAnimationFrame(stageRaf); stageRaf = 0; setTimeout(stageKick, 1000); }
+  }
+  function stageKick() { if (!stageRaf && cfg.chars) stageRaf = requestAnimationFrame(stageFrame); }
+  function renderStageVisible() { $('stage').hidden = cfg.chars === false; if (cfg.chars !== false) stageKick(); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) stageKick(); });
+  $('cfgChars').addEventListener('change', function () { cfg.chars = this.checked; save('flowtide.cfg', cfg); renderStageVisible(); });
+  $('tsuPreview').addEventListener('click', function () { startTsukkomi('site', 'youtube.com'); });
+  // Mac app: the helper reports blocked apps and sites that were just opened.
+  var lastEv = null;
+  function pollEvents() {
+    if (!helper || cfg.chars === false) return;
+    api('/api/events?after=' + (lastEv || 0)).then(function (r) {
+      if (lastEv === null) { lastEv = r.last || 0; return; }
+      (r.events || []).forEach(function (e) { lastEv = Math.max(lastEv, e.id); });
+      if (r.events && r.events.length && Date.now() - lastTsuAt > 8000) { var e = r.events[r.events.length - 1]; startTsukkomi(e.kind, e.name); }
+    }).catch(function () {});
+  }
+  setInterval(pollEvents, 1500);
+  renderStageVisible();
 
   // Daily login bonus: a seven-day stamp card. Missing a day starts the card again from day 1.
   var LOGIN_REWARDS = [10, 10, 15, 15, 20, 20, 50];

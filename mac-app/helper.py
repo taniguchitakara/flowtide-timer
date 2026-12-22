@@ -149,6 +149,20 @@ def notion_totals():
 lock = threading.Lock()
 state = {"active": False, "blocked": [], "sites": [], "mode": "hide", "until": 0.0, "seen": 0.0}
 site_issue = {"text": ""}
+events = []            # recent "blocked app or site opened" events for the page's characters
+event_seq = [0]
+event_seen = {}
+
+
+def record_event(kind, name):
+    now = time.time()
+    if now - event_seen.get((kind, name), 0) < 10:
+        return
+    event_seen[(kind, name)] = now
+    with lock:
+        event_seq[0] += 1
+        events.append({"id": event_seq[0], "kind": kind, "name": name})
+        del events[:-20]
 last_request = [time.time()]
 last_quit = {}
 _app_cache = {"at": 0.0, "names": []}
@@ -214,13 +228,17 @@ def osa_full(script):
 
 
 def host_blocked(url, sites):
+    """Returns the blocked domain that the URL belongs to, or an empty string."""
     try:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:
-        return False
+        return ""
     if host in ("127.0.0.1", "localhost", ""):
-        return False
-    return any(host == d or host.endswith("." + d) for d in sites)
+        return ""
+    for d in sites:
+        if host == d or host.endswith("." + d):
+            return d
+    return ""
 
 
 def block_sites(sites, running):
@@ -239,8 +257,10 @@ def block_sites(sites, running):
             if "-1743" in err or "not allowed" in err.lower():
                 issue = "Allow Flowtide Timer to control %s in System Settings > Privacy & Security > Automation." % app
             continue
-        if out and host_blocked(out, sites):
+        hit = host_blocked(out, sites) if out else ""
+        if hit:
             osa_full(put % BLOCKED_URL)
+            record_event("site", hit)
     site_issue["text"] = issue
 
 
@@ -264,6 +284,7 @@ def loop():
         for name in blocked:
             if name in running and name not in PROTECTED and name != HOST_APP:
                 block(name, mode)
+                record_event("app", name)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -302,11 +323,20 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split("?")[0] == "/blocked":
             page = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
                     "<title>Blocked</title><body style=\"font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0;"
-                    "background:#141211;color:#f2ede6;text-align:center\"><div><h1>Blocked during your focus session</h1>"
+                    "background:#141211;color:#f2ede6;text-align:center\"><div><h1>なんでやねん！今は集中の時間や！</h1><p style=\"opacity:.7\">Blocked during your focus session</p>"
                     "<p>This site is blocked by Flowtide Timer. Pause or finish the session to open it.</p></div>")
             return self._send(200, page.encode(), "text/html; charset=utf-8")
         if self.path == "/api/ping":
-            return self._send(200, {"ok": True, "helper": "flowtide", "v": 6, "host": HOST_APP})
+            return self._send(200, {"ok": True, "helper": "flowtide", "v": 7, "host": HOST_APP})
+        if self.path.split("?")[0] == "/api/events":
+            try:
+                after = int(self.path.split("after=")[1].split("&")[0]) if "after=" in self.path else 0
+            except ValueError:
+                after = 0
+            with lock:
+                fresh = [e for e in events if e["id"] > after]
+                last = event_seq[0]
+            return self._send(200, {"ok": True, "last": last, "events": fresh})
         if self.path == "/api/notion/check":
             if not read_token():
                 return self._send(200, {"ok": False, "error": "no_token"})
